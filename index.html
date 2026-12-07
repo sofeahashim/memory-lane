@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Memory Lane</title>
+<meta name="theme-color" content="#fffdf7">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Memory Lane">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23fffdf7'/%3E%3Ccircle cx='32' cy='32' r='18' fill='%23ff5a1f' stroke='%231d1d1b' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Memory%20Lane%22%2C%22short_name%22%3A%22Memory%20Lane%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23fffdf7%22%2C%22theme_color%22%3A%22%23fffdf7%22%2C%22start_url%22%3A%22.%22%7D">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1d1d1b; --paper:#fffdf7; --desk:#e9e4d8; --desk-dots:#c9c2b0;
+  --muted:#6a6454; --muted-dark:#a8a294;
+  --orange:#ff5a1f; --blue:#3a5bff; --lime:#d7f25c; --yellow:#ffe45c;
+  --display:"Bricolage Grotesque",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+  --menu-h:34px;
+}
+*{box-sizing:border-box}
+html{font-size:clamp(14px,.9vw,18px)}
+body{margin:0;font-family:var(--display);color:var(--ink);background:var(--desk);height:100dvh;overflow:hidden}
+button{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+/* ---------- splash ---------- */
+#splash{position:fixed;inset:0;background:var(--paper);z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.1rem;cursor:pointer;transition:opacity .5s}
+#splash.gone{opacity:0;pointer-events:none}
+.splash-brand{display:flex;align-items:center;gap:.7rem;font-weight:800;font-size:2rem;letter-spacing:-.02em;max-width:90vw;text-align:center}
+.dot{width:.95rem;height:.95rem;border-radius:50%;background:var(--orange);border:2px solid var(--ink);flex:none}
+.bar{width:min(16rem,70vw);height:.8rem;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);background:var(--paper)}
+.bar i{display:block;height:100%;width:0;background:var(--ink);animation:load 1.1s steps(12) forwards}
+@keyframes load{to{width:100%}}
+#splash p{margin:0;font:.86rem var(--mono);color:var(--muted);opacity:0;animation:fadein .3s 1.1s forwards}
+@keyframes fadein{to{opacity:1}}
+
+/* ---------- menu bar ---------- */
+#menu{position:fixed;top:0;left:0;right:0;height:var(--menu-h);background:var(--paper);border-bottom:2px solid var(--ink);display:flex;align-items:center;gap:1.3rem;padding:0 .9rem;font:.86rem var(--mono);z-index:300}
+.brand{display:flex;align-items:center;gap:.5rem;font:800 .95rem var(--display);flex:none;max-width:14rem}
+.brand .dot{width:.7rem;height:.7rem}
+.brand span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menu nav{display:flex;gap:1.1rem}
+#menu nav button{background:none;border:0;cursor:pointer;padding:.15rem .2rem;font:inherit}
+#menu nav button:hover{background:var(--lime)}
+#menu .sp{flex:1}
+.status{border:2px solid var(--ink);background:var(--lime);padding:.05rem .55rem;font-size:.86rem;box-shadow:2px 2px 0 var(--ink);white-space:nowrap}
+.clock{white-space:nowrap}
+
+/* ---------- desk ---------- */
+#desk{position:fixed;inset:var(--menu-h) 0 0 0;background-color:var(--desk);background-image:radial-gradient(var(--desk-dots) 1.2px,transparent 1.4px);background-size:22px 22px;overflow:hidden}
+#desk.drop::after{content:"drop photos & videos to add them";position:absolute;inset:1rem;border:3px dashed var(--ink);display:grid;place-items:center;font:600 1rem var(--mono);background:rgba(255,253,247,.8);z-index:50}
+
+/* ---------- windows ---------- */
+.win{position:absolute;background:var(--paper);border:2px solid var(--ink);box-shadow:6px 6px 0 var(--ink);display:flex;flex-direction:column;min-width:0}
+.tb{height:1.7rem;flex:none;display:flex;align-items:center;gap:.5rem;padding:0 .4rem;border-bottom:2px solid var(--ink);cursor:grab;user-select:none;touch-action:none;
+  background:repeating-linear-gradient(to bottom,var(--ink) 0 2px,transparent 2px 4px) center/100% 10px no-repeat}
+.tb:active{cursor:grabbing}
+.tb-title{background:var(--paper);padding:0 .6rem;font:600 .86rem var(--mono);position:absolute;left:50%;translate:-50% 0;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+.tb-btn{width:.95rem;height:.95rem;border:2px solid var(--ink);background:var(--paper);padding:0;cursor:pointer;flex:none;position:relative;z-index:1}
+.tb-btn:hover{background:var(--orange)}
+.tb-btn.zoom{margin-left:auto}
+.tb-btn.zoom::after{content:"";position:absolute;inset:2px;border:1.5px solid var(--ink)}
+.win.max{left:0!important;top:0!important;width:100%!important;height:100%!important;box-shadow:none}
+.wb{overflow:auto;flex:1;padding:1rem;min-height:0}
+
+.btn{font:600 .85rem var(--mono);border:2px solid var(--ink);background:var(--paper);padding:.5rem .9rem;box-shadow:3px 3px 0 var(--ink);cursor:pointer;color:var(--ink);transition:transform .08s,box-shadow .08s;text-decoration:none;display:inline-block}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+.btn.primary{background:var(--orange);color:var(--ink)}
+.btn.blue{background:var(--blue);color:#fff}
+.btn.lime{background:var(--lime)}
+.btn.sm{padding:.3rem .6rem;font-size:.86rem;box-shadow:2px 2px 0 var(--ink)}
+.btn.danger{background:#fff;color:#c4220b}
+.btn:disabled{opacity:.4;pointer-events:none}
+.chip{display:inline-block;border:2px solid var(--ink);padding:.2rem .55rem;font:.86rem var(--mono);background:var(--paper);cursor:default}
+button.chip{cursor:pointer}
+button.chip:hover{background:var(--lime)}
+.chip.on{background:var(--ink);color:var(--paper)}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+
+/* ---------- hero ---------- */
+#hero{left:50%;top:48%;translate:-50% -50%;width:min(31rem,52vw);z-index:5}
+.hb{padding:1.5rem 1.5rem 1.4rem}
+.eyebrow{margin:0 0 .5rem;font:.86rem var(--mono);color:var(--muted);text-transform:lowercase}
+#title{margin:0;font-weight:800;font-size:clamp(2.2rem,5.2vw,4.1rem);line-height:.95;letter-spacing:-.035em;outline:none;overflow-wrap:anywhere;cursor:text;min-height:1em}
+#title::after{content:".";color:var(--orange)}
+#title.ed:hover,#tag.ed:hover{background:rgba(215,242,92,.55)}
+#tag{margin:1.1rem 0 1rem;font-size:1.28rem;line-height:1.25;font-weight:400;outline:none;cursor:text;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.1rem}
+.btns{display:flex;flex-wrap:wrap;gap:.7rem}
+.hint{margin:.9rem 0 0;font:.86rem var(--mono);color:var(--muted)}
+
+/* ---------- sticky ---------- */
+.sticky{position:absolute;right:11rem;bottom:3.4rem;width:14.5rem;background:var(--yellow);border:2px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:1rem 1.1rem 1.1rem;rotate:3deg;z-index:8}
+.sticky h3{margin:0 0 .7rem;font:600 .86rem var(--mono);letter-spacing:.04em}
+.sticky ul{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.sticky li{font-size:.95rem;line-height:1.2;cursor:pointer;display:flex;gap:.45rem}
+.sticky li:hover{text-decoration:underline}
+.sticky li b{font-weight:400;flex:none}
+.sticky .more{margin-top:.8rem;display:inline-block;font-size:.95rem;cursor:pointer;background:none;border:0;padding:0;text-decoration:underline wavy var(--orange);text-underline-offset:4px}
+
+/* ---------- player ---------- */
+#player{left:5%;bottom:3rem;width:min(18.5rem,30vw);background:var(--ink);color:var(--paper);box-shadow:6px 6px 0 var(--orange);z-index:9}
+#player .tb{border-color:var(--paper);background:repeating-linear-gradient(to bottom,var(--paper) 0 2px,transparent 2px 4px) center/100% 10px no-repeat}
+#player .tb-title{background:var(--ink)}
+#player .tb-btn{background:var(--ink);border-color:var(--paper)}
+.pb{padding:.8rem .9rem .85rem;font-family:var(--mono)}
+.trk{font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:.6rem}
+.prog{height:.55rem;border:2px solid var(--paper);margin-bottom:.6rem}
+.prog i{display:block;height:100%;width:0;background:var(--orange)}
+.prow{display:flex;align-items:center;justify-content:space-between;font-size:.86rem}
+.pbtn{border:2px solid var(--paper);background:var(--ink);color:var(--paper);width:2.6rem;height:1.7rem;cursor:pointer;font-size:.86rem}
+.pbtn:hover{background:var(--orange);color:var(--ink)}
+.prow2{display:flex;align-items:center;gap:.6rem;margin-top:.7rem;font-size:.86rem;color:var(--muted-dark)}
+.prow2 input[type=range]{flex:1;accent-color:var(--orange);height:.8rem}
+.prow2 button{white-space:nowrap;background:none;border:0;color:var(--paper);font:inherit;cursor:pointer;text-decoration:underline}
+
+/* ---------- icons ---------- */
+#icons{position:absolute;right:1.3rem;top:1.1rem;bottom:2.5rem;display:flex;flex-flow:column wrap;align-content:flex-end;gap:1rem 1rem;z-index:4}
+.ico{width:5.6rem;display:flex;flex-direction:column;align-items:center;gap:.45rem;background:none;border:0;cursor:pointer;padding:0;color:var(--ink)}
+.ico .g{width:3.2rem;height:2.7rem;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);background:var(--c,var(--paper));position:relative;display:grid;place-items:center;font:600 .86rem var(--mono)}
+.ico.folder .g::before{content:"";position:absolute;left:-2px;top:-.5rem;width:1.5rem;height:.5rem;border:2px solid var(--ink);border-bottom:0;background:var(--c)}
+.ico.doc .g{width:2.5rem;height:3rem}
+.ico .l{font:.86rem var(--mono);background:var(--paper);border:1px solid var(--ink);padding:.05rem .35rem;white-space:nowrap}
+.ico:hover .l,.ico.sel .l{background:var(--ink);color:var(--paper)}
+.tip{position:absolute;left:1.2rem;bottom:.9rem;margin:0;font:.86rem var(--mono);color:#4d493e}
+
+/* ---------- memory grid ---------- */
+.toolbar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:.4rem}
+.toolbar .sp{flex:1}
+.month{display:flex;align-items:center;gap:.7rem;font:600 .86rem var(--mono);margin:1.1rem 0 .9rem}
+.month::after{content:"";flex:1;height:2px;background:repeating-linear-gradient(90deg,var(--ink) 0 6px,transparent 6px 10px)}
+.grid{column-width:11rem;column-gap:1.1rem}
+.card{position:relative;break-inside:avoid;margin:0 0 1.2rem;border:2px solid var(--ink);background:var(--paper);box-shadow:4px 4px 0 var(--ink);padding:.45rem .45rem .6rem;rotate:calc(var(--r,0) * 1deg);cursor:pointer;transition:rotate .15s,translate .15s,box-shadow .15s}
+.card:hover{rotate:0deg;translate:-2px -3px;box-shadow:6px 7px 0 var(--ink);z-index:2}
+.card::before{content:"";position:absolute;top:-.6rem;left:50%;width:3.2rem;height:1.1rem;translate:-50% 0;rotate:-3deg;background:rgba(255,228,92,.9);border:1.5px solid rgba(29,29,27,.25);z-index:1}
+.card:nth-child(3n+2)::before{background:rgba(215,242,92,.9);rotate:2deg}
+.card:nth-child(3n)::before{background:rgba(255,90,31,.55);rotate:-1deg}
+.card img,.card video{width:100%;display:block;border:2px solid var(--ink);background:var(--ink)}
+.vid{position:relative}
+.play{position:absolute;right:.5rem;bottom:.5rem;background:var(--orange);color:var(--ink);border:2px solid var(--ink);font-size:.86rem;padding:.15rem .4rem}
+.cap{padding:.5rem .15rem 0}
+.cap time{font:.86rem var(--mono);color:var(--muted)}
+.cap p{margin:.25rem 0 0;font-size:.92rem;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.star{position:absolute;right:-.5rem;top:-.7rem;background:var(--yellow);border:2px solid var(--ink);width:1.5rem;height:1.5rem;display:grid;place-items:center;font-style:normal;font-size:.86rem;border-radius:50%;z-index:3}
+
+.empty{border:2px dashed var(--ink);padding:2rem 1.2rem;text-align:center;margin:1rem 0}
+.empty h3{margin:0 0 .4rem;font-size:1.4rem;font-weight:800;letter-spacing:-.02em}
+.empty p{margin:.2rem 0 1rem;font-size:.95rem;color:var(--muted)}
+.empty .btns{justify-content:center}
+
+/* ---------- core orbs ---------- */
+.orbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:2rem 1.2rem;padding:.8rem .4rem}
+.orb{margin:0;text-align:center;cursor:pointer}
+.orbimg{width:8.6rem;height:8.6rem;margin:0 auto;border-radius:50%;border:3px solid var(--ink);overflow:hidden;background:var(--c);
+  box-shadow:0 0 0 .4rem var(--c),0 0 0 calc(.4rem + 2px) var(--ink),.55rem .6rem 0 calc(.4rem + 2px) var(--ink);transition:translate .15s}
+.orb:hover .orbimg{translate:-2px -3px}
+.orbimg img,.orbimg video{width:100%;height:100%;object-fit:cover;display:block}
+.orb figcaption{margin-top:1.2rem;font-size:.92rem;line-height:1.2}
+.orb figcaption time{display:block;font:.86rem var(--mono);color:var(--muted);margin-bottom:.15rem}
+
+/* ---------- calendar ---------- */
+.calhead{display:flex;align-items:center;gap:.6rem;margin-bottom:.9rem}
+.calhead h2{margin:0;font-weight:800;font-size:1.7rem;letter-spacing:-.03em;flex:1}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:.4rem}
+.cal .dow{font:600 .86rem var(--mono);text-align:center;color:var(--muted);padding-bottom:.2rem}
+.cell{aspect-ratio:1;border:2px solid var(--ink);background:var(--paper);position:relative;cursor:pointer;padding:0;text-align:left;overflow:hidden;font:600 .86rem var(--mono)}
+.cell.blank{border:0;background:none;cursor:default}
+.cell .n{position:absolute;left:.25rem;top:.15rem;z-index:2}
+.cell.has{background:var(--c,var(--yellow))}
+.cell.has .n{background:var(--paper);border:1.5px solid var(--ink);padding:0 .25rem;line-height:1.3;left:.2rem;top:.2rem}
+.cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cell .ct{position:absolute;right:.2rem;bottom:.2rem;background:var(--ink);color:var(--paper);padding:0 .3rem;font-size:.86rem;z-index:2}
+.cell .st{position:absolute;right:.2rem;top:.15rem;z-index:2;font-size:.86rem;color:var(--orange);text-shadow:0 0 0 var(--ink),1px 1px 0 var(--ink),-1px -1px 0 var(--ink),1px -1px 0 var(--ink),-1px 1px 0 var(--ink)}
+.cell.today .n{background:var(--orange);color:var(--ink);border:2px solid var(--ink);padding:0 .3rem}
+.cell.sel{outline:3px solid var(--blue);outline-offset:1px}
+.cell:not(.blank):hover{translate:-1px -1px;box-shadow:3px 3px 0 var(--ink)}
+.daybox{margin-top:1.2rem;border-top:2px dashed var(--ink);padding-top:1rem}
+.daybox h3{margin:0 0 .8rem;font:600 .86rem var(--mono)}
+.mini{display:flex;flex-wrap:wrap;gap:.8rem}
+.mini .card{width:7.5rem;margin:0}
+
+/* ---------- forms ---------- */
+.field{display:grid;gap:.3rem;margin-bottom:1rem}
+.field label,.lbl{font:600 .86rem var(--mono)}
+input[type=text],input[type=date],textarea,select{font:.95rem var(--display);border:2px solid var(--ink);background:#fff;padding:.5rem .6rem;width:100%;color:var(--ink);border-radius:0;box-shadow:2px 2px 0 var(--ink)}
+textarea{resize:vertical;min-height:4.2rem}
+.drop{border:2px dashed var(--ink);padding:1.6rem 1rem;text-align:center;cursor:pointer;background:repeating-linear-gradient(45deg,transparent 0 10px,rgba(215,242,92,.35) 10px 20px);margin-bottom:1rem}
+.drop:hover{background-color:var(--lime)}
+.drop b{display:block;font-size:1.25rem;font-weight:800;letter-spacing:-.02em}
+.drop span{font:.86rem var(--mono);color:var(--muted)}
+.pend{display:grid;grid-template-columns:4.4rem 1fr auto;gap:.8rem;align-items:start;border:2px solid var(--ink);padding:.6rem;margin-bottom:.8rem;background:#fff;box-shadow:3px 3px 0 var(--ink)}
+.pend .th{width:4.4rem;height:4.4rem;border:2px solid var(--ink);object-fit:cover;background:var(--ink)}
+.pend .f{display:grid;gap:.4rem}
+.pend .f input[type=text],.pend .f input[type=date]{padding:.3rem .45rem;font-size:.85rem}
+.pend .row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.pend label.ck{font:.7rem var(--mono);display:flex;gap:.3rem;align-items:center;cursor:pointer}
+.sect{border-top:2px dashed var(--ink);margin-top:1.2rem;padding-top:1rem}
+.sect h3{margin:0 0 .5rem;font-size:1.15rem;font-weight:800;letter-spacing:-.02em}
+.sect p{margin:.3rem 0 .8rem;font-size:.92rem;line-height:1.35}
+.sect:first-child{border:0;margin:0;padding:0}
+.kv{font:.86rem var(--mono);background:var(--lime);border:2px solid var(--ink);padding:.3rem .5rem;display:inline-block;margin-bottom:.7rem}
+
+/* ---------- walk / viewer overlay ---------- */
+#walk{position:fixed;inset:0;background:rgba(29,29,27,.78);z-index:500;display:flex;align-items:center;justify-content:center;padding:1rem}
+.walk-win{position:relative;width:min(66rem,100%);max-height:100%;height:min(40rem,100%)}
+.walk-body{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 17rem;min-height:0}
+.wmedia{background:var(--ink);display:flex;align-items:center;justify-content:center;min-height:0;min-width:0;overflow:hidden;position:relative}
+.wmedia img,.wmedia video{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.wmedia.fade img,.wmedia.fade video{animation:wf .5s}
+@keyframes wf{from{opacity:0;scale:.97}}
+.winfo{border-left:2px solid var(--ink);padding:1rem;display:flex;flex-direction:column;gap:.9rem;overflow:auto}
+.winfo time{font:600 .86rem var(--mono)}
+.winfo .text{font-size:1.45rem;line-height:1.15;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
+.winfo .text.none{font-size:1rem;font-weight:400;color:var(--muted)}
+.winfo .acts{display:flex;flex-wrap:wrap;gap:.5rem}
+.winfo .nav{margin-top:auto;display:grid;gap:.6rem}
+.dots{display:flex;flex-wrap:wrap;gap:.3rem}
+.dots i{width:.55rem;height:.55rem;border:1.5px solid var(--ink);background:var(--paper)}
+.dots i.on{background:var(--orange)}
+.badge{display:inline-block;background:var(--yellow);border:2px solid var(--ink);font:600 .7rem var(--mono);padding:.1rem .5rem;align-self:flex-start}
+.autobar{height:.4rem;background:var(--paper);border:1.5px solid var(--ink)}
+.autobar i{display:block;height:100%;width:0;background:var(--blue)}
+
+/* ---------- misc ---------- */
+#toast{position:fixed;left:50%;bottom:1.4rem;translate:-50% 2rem;background:var(--ink);color:var(--paper);font:.86rem var(--mono);padding:.55rem .9rem;border:2px solid var(--ink);box-shadow:4px 4px 0 var(--orange);z-index:900;opacity:0;transition:.25s;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1;translate:-50% 0}
+.confetti{position:fixed;top:-1rem;width:.6rem;height:1rem;z-index:950;pointer-events:none;border:1.5px solid var(--ink);animation:fall linear forwards}
+@keyframes fall{to{translate:var(--dx) 110vh;rotate:var(--rot)}}
+body[data-occ=birthday] #hero .eyebrow::before{content:"★ ";color:var(--orange)}
+body.viewer .owner-only{display:none!important}
+
+@media (max-width:820px){
+  html{font-size:15px}
+  #menu{gap:.9rem;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+  #menu .clock,#menu .sp{display:none}
+  #menu nav{gap:.6rem}
+  #desk{overflow:auto;display:flex;flex-direction:column;align-items:center;gap:1.6rem;padding:1.4rem 1rem 3rem}
+  #desk>*{position:relative!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;translate:none!important}
+  #hero{width:100%;max-width:30rem}
+  #icons{flex-flow:row wrap;justify-content:center;gap:1.2rem .6rem;order:3}
+  .sticky{width:min(16rem,100%)}
+  #player{width:100%;max-width:30rem}
+  .tip{display:none}
+  #windows .win{margin-top:0!important;position:fixed!important;left:6px!important;right:6px!important;top:calc(var(--menu-h) + 6px)!important;bottom:6px!important;width:auto!important;height:auto!important}
+  .walk-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+  .winfo{border-left:0;border-top:2px solid var(--ink);max-height:48%}
+  .walk-win{height:100%}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<div id="splash" role="button" tabindex="0" aria-label="Enter">
+  <div class="splash-brand"><i class="dot"></i><span id="splashTitle">My Memory Lane</span></div>
+  <div class="bar"><i></i></div>
+  <p>click anywhere to enter ▷</p>
+</div>
+
+<header id="menu">
+  <div class="brand"><i class="dot"></i><span id="brandName">My Memory Lane</span></div>
+  <nav id="menuNav"></nav>
+  <span class="sp"></span>
+  <span class="status" id="status">● 0 memories</span>
+  <span class="clock" id="clock"></span>
+</header>
+
+<main id="desk">
+  <section class="win" id="hero">
+    <div class="tb"><span class="tb-title">hello.txt</span></div>
+    <div class="hb">
+      <p class="eyebrow" id="eyebrow"></p>
+      <h1 id="title"></h1>
+      <p id="tag"></p>
+      <div class="chips"><span class="chip" id="chipCount"></span><span class="chip" id="chipRange"></span></div>
+      <div class="btns">
+        <button class="btn primary" data-act="walk">Start walking →</button>
+        <button class="btn" data-act="open" data-arg="calendar">Calendar</button>
+      </div>
+      <p class="hint owner-only">✎ click the title or the line under it to rename them</p>
+    </div>
+  </section>
+
+  <aside class="sticky" id="sticky" aria-label="Core memories"></aside>
+
+  <section class="win" id="player">
+    <div class="tb"><span class="tb-title">now_playing.mp3</span></div>
+    <div class="pb">
+      <div class="trk" id="trk">♪ music box loop</div>
+      <div class="prog"><i id="prog"></i></div>
+      <div class="prow"><span id="tcur">00:00</span><button class="pbtn" id="pbtn" data-act="toggle-music" aria-label="Play or pause music">▷</button><span id="tdur">00:27</span></div>
+      <div class="prow2"><span>vol</span><input type="range" id="vol" min="0" max="1" step="0.05" value="0.6" aria-label="Volume"><button class="owner-only" data-act="music-upload">change ♪</button></div>
+    </div>
+  </section>
+
+  <nav id="icons" aria-label="Desktop"></nav>
+  <p class="tip">Tip: double-click an icon to open a window. Drag windows by their title bar.</p>
+</main>
+
+<div id="windows"></div>
+
+<div id="walk" hidden>
+  <div class="win walk-win">
+    <div class="tb"><button class="tb-btn" data-act="walk-close" aria-label="Close viewer"></button><span class="tb-title" id="wTitle"></span></div>
+    <div class="walk-body">
+      <div class="wmedia" id="wMedia"></div>
+      <div class="winfo" id="wInfo"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+<input type="file" id="fileMedia" accept="image/*,video/*" multiple hidden>
+<input type="file" id="fileMusic" accept="audio/*" hidden>
+<input type="file" id="fileImport" accept=".json,.html,application/json,text/html" hidden>
+
+<script>
+'use strict';
+/* Snapshot of this very page, taken before anything is rendered — used to build the shareable "gift" file. */
+const SRC = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+const pad = n => String(n).padStart(2, '0');
+const COLORS = ['var(--orange)', 'var(--lime)', 'var(--yellow)', 'var(--blue)'];
+
+/* ============================== config ============================== */
+const OCC = {
+  diary:       { label: 'Personal diary',  title: 'My Memory Lane',         tag: 'A little place for the days I never want to forget.', eyebrow: 'a diary of days' },
+  birthday:    { label: 'Birthday wish',   title: 'Happy Birthday!',        tag: 'A little museum of moments, made just for you.',     eyebrow: 'a surprise for you' },
+  anniversary: { label: 'Anniversary',     title: 'Our Story So Far',       tag: 'Every little thing that led us here.',               eyebrow: 'for us, always' },
+  trip:        { label: 'Trip / holiday',  title: 'The Trip, In Pictures',  tag: 'Where we went, what we ate, how we laughed.',        eyebrow: 'wish you were here' },
+  custom:      { label: 'Something else',  title: 'Memory Lane',            tag: 'Walking down memory lane.',                          eyebrow: 'walking down memory lane' },
+};
+const DEFAULT_META = { occasion: 'diary', title: OCC.diary.title, tagline: OCC.diary.tag };
+
+const embeddedEl = document.getElementById('memory-data');
+const VIEWER = !!embeddedEl;
+if (VIEWER) document.body.classList.add('viewer');
+
+let meta = { ...DEFAULT_META };
+let mems = [];            // {id,type,blob,date,caption,core,created}
+let musicRec = null;      // {blob,name}
+const urls = new Map();
+const url = m => { if (!urls.has(m.id)) urls.set(m.id, URL.createObjectURL(m.blob)); return urls.get(m.id); };
+
+const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fmtDate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+const fmtMonth = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toLowerCase(); };
+const sorted = (dir = 'asc') => [...mems].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.created - b.created) * (dir === 'asc' ? 1 : -1));
+const byId = id => mems.find(m => m.id === id);
+
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* ============================== storage ============================== */
+const idb = {
+  db: null,
+  open() { return new Promise((res, rej) => { const r = indexedDB.open('memorylane', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('mems', { keyPath: 'id' }); r.result.createObjectStore('kv'); };
+    r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error); }); },
+  tx(store, mode, fn) { return new Promise((res, rej) => { const t = this.db.transaction(store, mode); const rq = fn(t.objectStore(store));
+    t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); },
+  all() { return this.tx('mems', 'readonly', s => s.getAll()); },
+  put(m) { return this.tx('mems', 'readwrite', s => s.put(m)); },
+  del(id) { return this.tx('mems', 'readwrite', s => s.delete(id)); },
+  clear() { return this.tx('mems', 'readwrite', s => s.clear()); },
+  get(k) { return this.tx('kv', 'readonly', s => s.get(k)); },
+  set(k, v) { return this.tx('kv', 'readwrite', s => s.put(v, k)); },
+  delKey(k) { return this.tx('kv', 'readwrite', s => s.delete(k)); },
+};
+let canSave = true;
+const persist = async fn => { if (VIEWER || !canSave) return; try { await fn(); } catch (e) { console.warn(e); toast('Could not save to this browser — export a backup!'); } };
+const saveMeta = () => { if (!VIEWER) try { localStorage.setItem('memorylane.meta', JSON.stringify(meta)); } catch {} };
+
+/* ============================== data <-> file ============================== */
+const toDataURL = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+const fromDataURL = async d => (await fetch(d)).blob();
+
+async function serialize() {
+  const out = { v: 1, meta, mems: [], music: null };
+  for (const m of sorted('asc')) out.mems.push({ id: m.id, type: m.type, date: m.date, caption: m.caption, core: m.core, created: m.created, data: await toDataURL(m.blob) });
+  if (musicRec) out.music = { name: musicRec.name, data: await toDataURL(musicRec.blob) };
+  return out;
+}
+async function hydrate(data) {
+  const list = [];
+  for (const m of data.mems || []) list.push({ id: m.id || uid(), type: m.type, blob: await fromDataURL(m.data), date: m.date, caption: m.caption || '', core: !!m.core, created: m.created || Date.now() });
+  const music = data.music ? { name: data.music.name, blob: await fromDataURL(data.music.data) } : null;
+  return { meta: { ...DEFAULT_META, ...(data.meta || {}) }, mems: list, music };
+}
+const estSize = () => (mems.reduce((a, m) => a + m.blob.size, 0) + (musicRec ? musicRec.blob.size : 0)) * 1.37;
+const fmtSize = b => b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+const slug = () => (meta.title || 'memory-lane').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'memory-lane';
+
+async function buildGift() {
+  const json = JSON.stringify(await serialize()).replace(/</g, '\\u003c');
+  const cut = SRC.indexOf('</head>');   // only touch the real <head>, never this script's own text
+  const head = SRC.slice(0, cut)
+    .replace(/<script id="memory-data"[\s\S]*?<\/script>\s*/, '')
+    .replace(/<title>[\s\S]*?<\/title>/, () => '<title>' + esc(meta.title) + '</title>');
+  const html = head + '<script id="memory-data" type="application/json">' + json + '<\/script>\n' + SRC.slice(cut);
+  return new Blob([html], { type: 'text/html' });
+}
+
+/* ============================== music ============================== */
+const EIGHTH = 0.42, STEPS = 64, LOOP = EIGHTH * STEPS;
+const CH = [[60,64,67],[57,60,64],[53,57,60],[55,59,62],[60,64,67],[52,55,59],[53,57,60],[55,59,62]];
+const MEL = [[79,76],[76,72],[77,81],[74,71],[79,84],[83,79],[81,77],[79,74]];
+const ARP = [0,1,2,1,2,1,2,1];
+const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+
+const Player = {
+  vol: 0.6, duck: false, kind: 'synth', audio: null, playing: false, name: 'music box loop — original',
+  ctx: null, master: null, timer: null, nextT: 0, step: 0, t0: 0, started: false,
+  eff() { return this.vol * (this.duck ? 0.12 : 1); },
+  applyVol() {
+    if (this.audio) this.audio.volume = this.eff();
+    if (this.master) this.master.gain.setTargetAtTime(this.eff() * 0.55, this.ctx.currentTime, 0.05);
+  },
+  initCtx() {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return false;
+    this.ctx = new C(); this.master = this.ctx.createGain();
+    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000;
+    const dl = this.ctx.createDelay(1); dl.delayTime.value = 0.33;
+    const fb = this.ctx.createGain(); fb.gain.value = 0.36; const wet = this.ctx.createGain(); wet.gain.value = 0.38;
+    this.master.connect(lp); lp.connect(this.ctx.destination); lp.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(this.ctx.destination);
+    return true;
+  },
+  tone(f, t, g, dur) {
+    [[1, 1], [2, 0.22], [3, 0.07]].forEach(([mul, amp]) => {
+      const o = this.ctx.createOscillator(), e = this.ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f * mul;
+      e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(g * amp, t + 0.006); e.gain.exponentialRampToValueAtTime(0.0001, t + dur / mul);
+      o.connect(e); e.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+    });
+  },
+  sched() {
+    while (this.nextT < this.ctx.currentTime + 0.35) {
+      const bar = Math.floor(this.step / 8) % 8, s = this.step % 8, ch = CH[bar];
+      this.tone(hz(ch[ARP[s]] + 12), this.nextT, 0.28, 1.6);
+      if (s === 0) this.tone(hz(ch[0] - 12), this.nextT, 0.32, 2.2);
+      if (s === 0 || s === 4) this.tone(hz(MEL[bar][s ? 1 : 0]), this.nextT, 0.34, 2.4);
+      this.nextT += EIGHTH; this.step = (this.step + 1) % STEPS;
+    }
+  },
+  async play() {
+    if (this.kind === 'file') {
+      try { this.applyVol(); await this.audio.play(); } catch (e) { toast('Tap ▷ to start the music'); return; }
+    } else {
+      if (!this.ctx && !this.initCtx()) { toast('Audio is not supported here'); return; }
+      await this.ctx.resume();
+      if (!this.started) { this.nextT = this.ctx.currentTime + 0.1; this.t0 = this.nextT; this.step = 0; this.started = true; }
+      this.applyVol(); clearInterval(this.timer); this.timer = setInterval(() => this.sched(), 100);
+    }
+    this.playing = true; this.ui();
+  },
+  pause() {
+    if (this.kind === 'file') this.audio && this.audio.pause();
+    else { clearInterval(this.timer); this.ctx && this.ctx.suspend(); }
+    this.playing = false; this.ui();
+  },
+  toggle() { this.playing ? this.pause() : this.play(); },
+  setSource(rec) {
+    const was = this.playing;
+    this.pause();
+    if (this.audio) { this.audio.src = ''; this.audio = null; }
+    if (this.ctx) { this.ctx.close(); this.ctx = null; this.master = null; }
+    this.started = false;
+    if (rec) {
+      this.kind = 'file'; this.name = rec.name;
+      this.audio = new Audio(URL.createObjectURL(rec.blob)); this.audio.loop = true; this.audio.preload = 'auto';
+    } else { this.kind = 'synth'; this.name = 'music box loop — original'; }
+    this.ui();
+    return was;
+  },
+  pos() { if (this.kind === 'file') return this.audio ? this.audio.currentTime : 0; return this.ctx && this.started ? Math.max(0, (this.ctx.currentTime - this.t0)) % LOOP : 0; },
+  dur() { return this.kind === 'file' ? (this.audio && isFinite(this.audio.duration) ? this.audio.duration : 0) : LOOP; },
+  ui() {
+    const fmt = s => `${pad(Math.floor(s / 60))}:${pad(Math.floor(s % 60))}`;
+    $('#pbtn').textContent = this.playing ? '❚❚' : '▷';
+    $('#trk').textContent = '♪ ' + this.name;
+    $('#tcur').textContent = fmt(this.pos()); $('#tdur').textContent = fmt(this.dur());
+    $('#prog').style.width = (this.dur() ? this.pos() / this.dur() * 100 : 0) + '%';
+  },
+};
+setInterval(() => Player.ui(), 250);
+
+/* ============================== window manager ============================== */
+const WIN = {}; let zTop = 20;
+const SPECS = {
+  memories: { title: 'memories/',        w: 720, h: 540, render: renderMemories },
+  calendar: { title: 'calendar/',        w: 560, h: 640, render: renderCalendar },
+  core:     { title: 'core_memories/',   w: 680, h: 520, render: renderCore },
+  add:      { title: 'add_memory.new',   w: 600, h: 580, render: renderAdd, static: true, owner: true },
+  share:    { title: 'share.eml',        w: 510, h: 600, render: renderShare, owner: true },
+  settings: { title: 'settings.cfg',     w: 500, h: 620, render: renderSettings, static: true, owner: true },
+};
+
+function openWin(id) {
+  const spec = SPECS[id]; if (!spec || (spec.owner && VIEWER)) return;
+  if (WIN[id]) { focusWin(id); return; }
+  const el = document.createElement('section');
+  el.className = 'win'; el.dataset.win = id;
+  el.innerHTML = `<div class="tb"><button class="tb-btn" data-act="close" aria-label="Close window"></button><span class="tb-title">${spec.title}</span><button class="tb-btn zoom" data-act="zoom" aria-label="Maximise window"></button></div><div class="wb"></div>`;
+  const n = Object.keys(WIN).length;
+  const dw = $('#desk').clientWidth, dh = $('#desk').clientHeight;
+  const w = Math.min(spec.w, dw - 20), h = Math.min(spec.h, dh - 20);
+  el.style.width = w + 'px'; el.style.height = h + 'px';
+  el.style.left = Math.max(8, Math.min(dw - w - 8, 60 + (n % 6) * 34)) + 'px';
+  el.style.top = Math.max(8, Math.min(dh - h - 8, 24 + (n % 6) * 30)) + 'px';
+  el.style.marginTop = 'var(--menu-h)';
+  $('#windows').appendChild(el);
+  WIN[id] = { el, body: $('.wb', el), spec };
+  spec.render(WIN[id].body);
+  focusWin(id);
+}
+function focusWin(id) { WIN[id].el.style.zIndex = ++zTop; }
+function closeWin(id) { if (!WIN[id]) return; WIN[id].el.remove(); delete WIN[id]; }
+function refresh() {
+  for (const id in WIN) if (!SPECS[id].static) { const b = WIN[id].body, st = b.scrollTop; SPECS[id].render(b); b.scrollTop = st; }
+  renderDesk();
+}
+
+/* dragging (windows + hero + player) */
+let drag = null;
+document.addEventListener('pointerdown', e => {
+  const tb = e.target.closest('.tb'); if (!tb || e.target.closest('button') || e.button !== 0) return;
+  if (matchMedia('(max-width:820px)').matches) return;
+  const win = tb.closest('.win'); if (!win || win.classList.contains('max') || win.closest('#walk')) return;
+  const desk = $('#desk').getBoundingClientRect(), r = win.getBoundingClientRect();
+  const inDesk = win.parentElement.id === 'desk';
+  if (inDesk && win.dataset.free !== '1') { win.style.translate = 'none'; win.style.left = (r.left - desk.left) + 'px'; win.style.top = (r.top - desk.top) + 'px'; win.style.bottom = 'auto'; win.dataset.free = '1'; }
+  drag = { win, dx: e.clientX - r.left, dy: e.clientY - r.top, inDesk };
+  if (win.dataset.win) focusWin(win.dataset.win); else win.style.zIndex = ++zTop;
+  tb.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const desk = $('#desk').getBoundingClientRect();
+  const x = Math.min(Math.max(e.clientX - drag.dx - desk.left, -drag.win.offsetWidth + 80), desk.width - 80);
+  const y = Math.min(Math.max(e.clientY - drag.dy - desk.top, 0), desk.height - 30);
+  drag.win.style.left = x + 'px'; drag.win.style.top = y + 'px';
+});
+document.addEventListener('pointerup', () => { drag = null; });
+
+/* ============================== renderers ============================== */
+let memFilter = 'all', memSort = 'desc';
+const rot = i => [-1.2, 0.8, -0.5, 1.3, -0.9, 0.4][i % 6];
+
+function memList() {
+  let l = sorted(memSort);
+  if (memFilter === 'photo') l = l.filter(m => m.type === 'image');
+  if (memFilter === 'video') l = l.filter(m => m.type === 'video');
+  if (memFilter === 'core') l = l.filter(m => m.core);
+  return l;
+}
+function cardHTML(m, i) {
+  const u = url(m);
+  const media = m.type === 'image'
+    ? `<img src="${u}" alt="${esc(m.caption || 'a memory')}" loading="lazy">`
+    : `<div class="vid"><video src="${u}#t=0.1" preload="metadata" muted playsinline></video><b class="play">▶ video</b></div>`;
+  return `<article class="card" style="--r:${rot(i)}" data-act="view" data-arg="${m.id}" tabindex="0" role="button" aria-label="Open memory from ${fmtDate(m.date)}">${m.core ? '<i class="star" title="core memory">★</i>' : ''}${media}<div class="cap"><time>${fmtDate(m.date)}</time>${m.caption ? `<p>${esc(m.caption)}</p>` : ''}</div></article>`;
+}
+function emptyHTML() {
+  return `<div class="empty"><h3>Nothing here yet.</h3><p>${VIEWER ? 'This lane is still empty.' : 'Add your first photo or video — a caption is optional.'}</p>
+  <div class="btns owner-only"><button class="btn primary" data-act="open" data-arg="add">+ Add a memory</button><button class="btn" data-act="sample">Try sample postcards</button></div></div>`;
+}
+function renderMemories(b) {
+  const chip = (k, t) => `<button class="chip ${memFilter === k ? 'on' : ''}" data-act="filter" data-arg="${k}">${t}</button>`;
+  const l = memList();
+  let html = `<div class="toolbar">${chip('all', 'All')}${chip('photo', 'Photos')}${chip('video', 'Videos')}${chip('core', '★ Core')}<span class="sp"></span><button class="chip" data-act="sort">${memSort === 'desc' ? 'newest first ↓' : 'oldest first ↑'}</button></div>`;
+  if (!mems.length) html += emptyHTML();
+  else if (!l.length) html += `<div class="empty"><h3>No matches.</h3><p>Nothing in this filter yet.</p></div>`;
+  else {
+    let cur = '', open = false;
+    l.forEach((m, i) => {
+      const k = m.date.slice(0, 7);
+      if (k !== cur) { if (open) html += '</div>'; html += `<div class="month">${fmtMonth(k)}</div><div class="grid" data-ctx="memories">`; cur = k; open = true; }
+      html += cardHTML(m, i);
+    });
+    if (open) html += '</div>';
+  }
+  b.innerHTML = html;
+}
+
+function renderCore(b) {
+  const l = sorted('desc').filter(m => m.core);
+  if (!l.length) { b.innerHTML = `<div class="empty"><h3>No core memories yet.</h3><p>${VIEWER ? '' : 'Open any memory and press “★ Core” to pin it here — the ones that shaped you.'}</p><div class="btns"><button class="btn" data-act="open" data-arg="memories">Browse memories</button></div></div>`; return; }
+  b.innerHTML = `<p class="mono muted" style="margin:0 0 .6rem;font-size:.86rem">${l.length} core memor${l.length === 1 ? 'y' : 'ies'} · the ones that matter most</p><div class="orbs" data-ctx="core">` +
+    l.map((m, i) => {
+      const u = url(m);
+      const media = m.type === 'image' ? `<img src="${u}" alt="">` : `<video src="${u}#t=0.1" preload="metadata" muted playsinline></video>`;
+      return `<figure class="orb" style="--c:${COLORS[i % 4]}" data-act="view" data-arg="${m.id}" tabindex="0" role="button"><div class="orbimg">${media}</div><figcaption><time>${fmtDate(m.date)}</time>${m.caption ? esc(m.caption) : '<span class="muted">untitled moment</span>'}</figcaption></figure>`;
+    }).join('') + '</div>';
+}
+
+const now = new Date();
+let cal = { y: now.getFullYear(), m: now.getMonth(), sel: null };
+function renderCalendar(b) {
+  const first = new Date(cal.y, cal.m, 1), days = new Date(cal.y, cal.m + 1, 0).getDate(), lead = first.getDay();
+  const map = {}; sorted('asc').forEach(m => (map[m.date] ||= []).push(m));
+  const today = dateKey(new Date());
+  let cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="dow">${d}</div>`).join('');
+  for (let i = 0; i < lead; i++) cells += '<div class="cell blank"></div>';
+  for (let d = 1; d <= days; d++) {
+    const k = `${cal.y}-${pad(cal.m + 1)}-${pad(d)}`, l = map[k] || [];
+    const img = l.find(m => m.type === 'image');
+    const cls = ['cell', l.length ? 'has' : '', k === today ? 'today' : '', k === cal.sel ? 'sel' : ''].join(' ');
+    cells += `<button class="${cls}" style="--c:${COLORS[(d + cal.m) % 3]}" data-act="cal-day" data-arg="${k}" aria-label="${fmtDate(k)}${l.length ? ', ' + l.length + ' memories' : ''}"><span class="n">${d}</span>${img ? `<img src="${url(img)}" alt="">` : ''}${l.length > 1 ? `<span class="ct">×${l.length}</span>` : ''}${l.some(m => m.core) ? '<span class="st">★</span>' : ''}</button>`;
+  }
+  const mon = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  let box = '';
+  if (cal.sel) {
+    const l = map[cal.sel] || [];
+    box = `<div class="daybox"><h3>${new Date(cal.sel + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${l.length} memor${l.length === 1 ? 'y' : 'ies'}</h3>` +
+      (l.length ? `<div class="mini" data-ctx="cal:${cal.sel}">${l.map((m, i) => cardHTML(m, i)).join('')}</div>` : `<p class="muted" style="margin:0 0 .8rem;font-size:.92rem">Nothing saved on this day.</p>`) +
+      `<div class="owner-only" style="margin-top:.9rem"><button class="btn sm" data-act="add-here" data-arg="${cal.sel}">+ add a memory on this day</button></div></div>`;
+  }
+  b.innerHTML = `<div class="calhead"><h2>${mon.toLowerCase()}</h2><button class="btn sm" data-act="cal-prev" aria-label="Previous month">←</button><button class="btn sm" data-act="cal-today">today</button><button class="btn sm" data-act="cal-next" aria-label="Next month">→</button></div><div class="cal">${cells}</div>${box}`;
+}
+
+/* ----- add ----- */
+let pending = [], addDate = dateKey(new Date());
+function renderAdd(b) {
+  b.innerHTML = `<div class="drop" data-act="pick" tabindex="0" role="button"><b>+ Drop photos &amp; videos here</b><span>or click to choose files · captions are optional</span></div><div id="pendList"></div><div class="btns" id="pendBtns"></div>`;
+  renderPending();
+}
+function renderPending() {
+  const list = $('#pendList'); if (!list) return;
+  list.innerHTML = pending.map((p, i) => `<div class="pend">${p.type === 'image' ? `<img class="th" src="${p.thumb}" alt="">` : `<video class="th" src="${p.thumb}#t=0.1" muted preload="metadata"></video>`}
+    <div class="f"><input type="text" data-pi="${i}" data-f="caption" placeholder="a few words… (optional)" value="${esc(p.caption)}" maxlength="400">
+    <div class="row"><input type="date" data-pi="${i}" data-f="date" value="${p.date}" style="width:auto"><label class="ck"><input type="checkbox" data-pi="${i}" data-f="core" ${p.core ? 'checked' : ''}> ★ core memory</label></div></div>
+    <button class="btn sm" data-act="pend-remove" data-arg="${i}" aria-label="Remove">✕</button></div>`).join('');
+  $('#pendBtns').innerHTML = pending.length ? `<button class="btn primary" data-act="save-pending">Save ${pending.length} memor${pending.length === 1 ? 'y' : 'ies'}</button><button class="btn" data-act="clear-pending">Clear</button>` : '';
+}
+function queueFiles(files) {
+  const ok = [...files].filter(f => /^(image|video)\//.test(f.type));
+  if (!ok.length) { toast('Only photos and videos can be added'); return; }
+  if (ok.length < files.length) toast('Skipped files that are not photos or videos');
+  ok.forEach(f => pending.push({ file: f, type: f.type.startsWith('video') ? 'video' : 'image', thumb: URL.createObjectURL(f), caption: '', core: false, date: f.lastModified ? dateKey(new Date(f.lastModified)) : addDate }));
+  openWin('add'); renderPending();
+}
+async function shrink(file) {
+  if (file.type === 'image/gif' || file.type === 'image/svg+xml') return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const sc = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    if (sc === 1 && file.size < 1.5e6) return file;
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86)) || file;
+  } catch { return file; }
+}
+async function savePending() {
+  const n = pending.length; if (!n) return;
+  for (const p of pending) {
+    const blob = p.type === 'image' ? await shrink(p.file) : p.file;
+    const m = { id: uid(), type: p.type, blob, date: p.date || dateKey(new Date()), caption: p.caption.trim(), core: p.core, created: Date.now() };
+    mems.push(m); await persist(() => idb.put(m));
+    URL.revokeObjectURL(p.thumb);
+  }
+  pending = []; renderPending(); refresh();
+  toast(`Saved ${n} memor${n === 1 ? 'y' : 'ies'} ✦`);
+}
+
+/* ----- share ----- */
+function renderShare(b) {
+  const canShare = !!(navigator.canShare && navigator.share);
+  b.innerHTML = `<div class="sect"><h3>Send it as a gift</h3><p>Makes <b>one file</b> with every photo, video, caption and the music inside. Send it to anyone — they just double-click it to walk down your lane. They can look, but not change anything.</p>
+    <span class="kv">${mems.length} memories · about ${fmtSize(estSize())}</span>${estSize() > 150e6 ? '<p style="color:#c4220b">That is a big file — trim a few videos if sending by chat or email.</p>' : ''}
+    <div class="btns"><button class="btn primary" data-act="gift" ${mems.length ? '' : 'disabled'}>↓ Download gift (.html)</button>${canShare ? '<button class="btn blue" data-act="gift-share" ' + (mems.length ? '' : 'disabled') + '>Send via…</button>' : ''}</div></div>
+    <div class="sect"><h3>Want a link instead?</h3><p>Drag the gift file onto any free static host (Netlify Drop, Vercel, GitHub Pages…) and you get a web address you can share.</p></div>
+    <div class="sect"><h3>Backup &amp; restore</h3><p>Everything is stored in this browser only. Keep a backup so a cleared cache can’t take your memories.</p>
+    <div class="btns"><button class="btn" data-act="backup">↓ Backup (.json)</button><button class="btn" data-act="import">↑ Import…</button></div></div>`;
+}
+
+/* ----- settings ----- */
+function renderSettings(b) {
+  b.innerHTML = `<div class="sect"><h3>What is this lane for?</h3>
+    <div class="field"><label for="sOcc">occasion</label><select id="sOcc">${Object.entries(OCC).map(([k, o]) => `<option value="${k}" ${meta.occasion === k ? 'selected' : ''}>${o.label}</option>`).join('')}</select></div>
+    <div class="field"><label for="sTitle">title</label><input type="text" id="sTitle" maxlength="60" value="${esc(meta.title)}"></div>
+    <div class="field"><label for="sTag">line under the title</label><textarea id="sTag" maxlength="160">${esc(meta.tagline)}</textarea></div>
+    <p class="muted mono" style="font-size:.86rem">Picking an occasion fills in a suggested title &amp; line. Edit them freely afterwards.</p></div>
+    <div class="sect"><h3>Background music</h3><span class="kv" id="sMusic">♪ ${esc(Player.name)}</span>
+    <div class="btns"><button class="btn" data-act="music-upload">Upload a song</button><button class="btn" data-act="music-reset" ${musicRec ? '' : 'disabled'}>Use the music box loop</button></div></div>
+    <div class="sect"><h3>Danger zone</h3><p>Remove every memory from this browser. Export a backup first!</p><button class="btn danger" data-act="reset-all">Erase everything</button></div>`;
+}
+
+/* ----- desktop pieces ----- */
+function renderDesk() {
+  const n = mems.length, s = sorted('asc');
+  $('#chipCount').textContent = n ? `${n} memor${n === 1 ? 'y' : 'ies'}` : 'no memories yet';
+  $('#chipRange').textContent = n ? (s[0].date.slice(0, 7) === s[n - 1].date.slice(0, 7) ? fmtMonth(s[0].date.slice(0, 7)) : `↳ ${fmtMonth(s[0].date.slice(0, 7))} → ${fmtMonth(s[n - 1].date.slice(0, 7))}`) : '↳ start adding some';
+  $('#status').textContent = VIEWER ? '● a gift for you' : `● ${n} memor${n === 1 ? 'y' : 'ies'}`;
+  const core = sorted('desc').filter(m => m.core);
+  $('#sticky').innerHTML = `<h3>CORE MEMORIES</h3>` + (core.length
+    ? `<ul>${core.slice(0, 4).map(m => `<li data-act="view" data-arg="${m.id}" data-ctx="core" tabindex="0"><b>★</b><span>${m.caption ? esc(m.caption.length > 48 ? m.caption.slice(0, 46) + '…' : m.caption) : fmtDate(m.date)}</span></li>`).join('')}</ul><button class="more" data-act="open" data-arg="core">→ see them all</button>`
+    : `<ul><li style="cursor:default"><b>☆</b><span>none pinned yet</span></li>${VIEWER ? '' : '<li style="cursor:default"><b>☆</b><span>open a memory &amp; press “★ Core”</span></li>'}</ul>`);
+}
+const ICONS = [
+  { id: 'memories', label: 'memories/', c: 'var(--orange)', kind: 'folder' },
+  { id: 'calendar', label: 'calendar/', c: 'var(--lime)', kind: 'folder' },
+  { id: 'core', label: 'core/', c: 'var(--yellow)', kind: 'folder', glyph: '★' },
+  { id: 'walk', label: 'walk.exe', c: 'var(--blue)', kind: 'folder', glyph: '▶', light: true },
+  { id: 'add', label: 'add_new.txt', kind: 'doc', glyph: '+', owner: true },
+  { id: 'share', label: 'share.eml', kind: 'doc', glyph: '@', c: 'var(--lime)', owner: true },
+  { id: 'settings', label: 'settings.cfg', kind: 'doc', glyph: 'CFG', owner: true },
+];
+function renderIcons() {
+  $('#icons').innerHTML = ICONS.filter(i => !(i.owner && VIEWER)).map(i => `<button class="ico ${i.kind}" data-ico="${i.id}" style="--c:${i.c || 'var(--paper)'}"><span class="g" ${i.light ? 'style="color:#fff"' : ''}>${i.glyph || ''}</span><span class="l">${i.label}</span></button>`).join('');
+  const nav = [['memories', 'Memories'], ['calendar', 'Calendar'], ['core', 'Core'], ...(VIEWER ? [['walk', 'Walk']] : [['add', 'Add'], ['share', 'Share'], ['settings', 'Settings']])];
+  $('#menuNav').innerHTML = nav.map(([id, t]) => `<button data-act="open" data-arg="${id}">${t}</button>`).join('');
+}
+function applyMeta() {
+  const o = OCC[meta.occasion] || OCC.custom, t = $('#title'), g = $('#tag');
+  if (document.activeElement !== t) t.textContent = meta.title;
+  if (document.activeElement !== g) g.textContent = meta.tagline;
+  $('#brandName').textContent = meta.title; $('#splashTitle').textContent = meta.title; document.title = meta.title;
+  $('#eyebrow').textContent = o.eyebrow; document.body.dataset.occ = meta.occasion;
+}
+function makeEditable(el, key, max, fallback) {
+  if (VIEWER) return;
+  el.contentEditable = 'true'; el.spellcheck = false; el.classList.add('ed');
+  el.addEventListener('input', () => { if (key === 'title') $('#brandName').textContent = el.textContent.trim() || fallback(); });
+  el.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text') || '').replace(/\s+/g, ' ')); });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+  el.addEventListener('blur', () => {
+    meta[key] = el.textContent.replace(/\s+/g, ' ').trim().slice(0, max) || fallback();
+    saveMeta(); applyMeta();
+    const s = $(key === 'title' ? '#sTitle' : '#sTag'); if (s) s.value = meta[key];
+  });
+}
+
+/* ============================== walk / viewer ============================== */
+let W = { ids: [], i: 0, auto: false, edit: false, timer: null, raf: null };
+function ctxList(ctx) {
+  if (ctx === 'core') return sorted('asc').filter(m => m.core).map(m => m.id);
+  if (ctx && ctx.startsWith('cal:')) return sorted('asc').filter(m => m.date === ctx.slice(4)).map(m => m.id);
+  if (ctx === 'memories') return memList().map(m => m.id);
+  return sorted('asc').map(m => m.id);
+}
+function openWalk(ids, start = 0, auto = false) {
+  if (!ids.length) { toast('Add a memory first ✦'); return; }
+  W = { ids, i: Math.min(start, ids.length - 1), auto, edit: false, timer: null, raf: null };
+  $('#walk').hidden = false; renderWalk();
+}
+function closeWalk() { clearTimeout(W.timer); cancelAnimationFrame(W.raf); $('#walk').hidden = true; Player.duck = false; Player.applyVol(); $('#wMedia').innerHTML = ''; }
+function walkGo(d) {
+  const ni = W.i + d;
+  if (ni < 0) return;
+  if (ni >= W.ids.length) { if (W.auto) { W.auto = false; toast('the end of the lane ✦'); renderWalk(); } return; }
+  W.i = ni; W.edit = false; renderWalk();
+}
+function renderWalk() {
+  clearTimeout(W.timer); cancelAnimationFrame(W.raf);
+  const m = byId(W.ids[W.i]); if (!m) { closeWalk(); return; }
+  const media = $('#wMedia'), u = url(m);
+  media.classList.remove('fade'); void media.offsetWidth; media.classList.add('fade');
+  media.innerHTML = m.type === 'image' ? `<img src="${u}" alt="${esc(m.caption || 'memory')}">` : `<video src="${u}" controls playsinline ${W.auto ? 'autoplay' : ''}></video>`;
+  Player.duck = false; Player.applyVol();
+  const v = $('video', media);
+  if (v) {
+    v.onplay = () => { Player.duck = true; Player.applyVol(); };
+    v.onpause = v.onended = () => { Player.duck = false; Player.applyVol(); };
+    if (W.auto) { v.onended = () => { Player.duck = false; Player.applyVol(); walkGo(1); }; v.play().catch(() => {}); }
+  }
+  $('#wTitle').textContent = `memory_${pad(W.i + 1)}.${m.type === 'image' ? 'jpg' : 'mp4'}  (${W.i + 1}/${W.ids.length})`;
+  const info = $('#wInfo');
+  if (W.edit && !VIEWER) {
+    info.innerHTML = `<div class="field"><label for="eDate">date</label><input type="date" id="eDate" value="${m.date}"></div><div class="field"><label for="eCap">caption (optional)</label><textarea id="eCap" maxlength="400">${esc(m.caption)}</textarea></div><div class="acts"><button class="btn primary sm" data-act="walk-save">Save</button><button class="btn sm" data-act="walk-edit">Cancel</button></div>`;
+  } else {
+    info.innerHTML = `<time>${new Date(m.date + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time>
+      ${m.core ? '<span class="badge">★ CORE MEMORY</span>' : ''}
+      <div class="text ${m.caption ? '' : 'none'}">${m.caption ? esc(m.caption) : 'no caption — just the moment.'}</div>
+      <div class="acts owner-only"><button class="btn sm ${m.core ? 'lime' : ''}" data-act="walk-core">${m.core ? '★ Core' : '☆ Make core'}</button><button class="btn sm" data-act="walk-edit">✎ Edit</button><button class="btn sm danger" data-act="walk-del">Delete</button></div>
+      <div class="nav"><div class="dots">${W.ids.length <= 40 ? W.ids.map((_, k) => `<i class="${k === W.i ? 'on' : ''}"></i>`).join('') : ''}</div>
+      ${W.auto ? '<div class="autobar"><i id="autoFill"></i></div>' : ''}
+      <div class="acts"><button class="btn sm" data-act="walk-prev" ${W.i === 0 ? 'disabled' : ''}>◁ prev</button><button class="btn sm" data-act="walk-auto">${W.auto ? '❚❚ pause' : '▶ auto-walk'}</button><button class="btn sm" data-act="walk-next" ${W.i === W.ids.length - 1 ? 'disabled' : ''}>next ▷</button></div></div>`;
+    if (W.auto && m.type === 'image') {
+      const D = 4800, t0 = performance.now(), fill = $('#autoFill');
+      const tick = t => { const p = Math.min(1, (t - t0) / D); if (fill) fill.style.width = p * 100 + '%'; if (p < 1) W.raf = requestAnimationFrame(tick); };
+      W.raf = requestAnimationFrame(tick); W.timer = setTimeout(() => walkGo(1), D);
+    }
+  }
+}
+
+/* ============================== samples ============================== */
+async function makeSample(i, txt) {
+  const c = document.createElement('canvas'); c.width = 900; c.height = 700; const g = c.getContext('2d');
+  const P = [['#ff5a1f', '#ffe45c'], ['#3a5bff', '#d7f25c'], ['#d7f25c', '#3a5bff'], ['#ffe45c', '#ff5a1f']][i % 4];
+  g.fillStyle = P[0]; g.fillRect(0, 0, 900, 700);
+  g.fillStyle = P[1]; g.beginPath(); g.arc(640, 250, 170, 0, 7); g.fill(); g.lineWidth = 8; g.strokeStyle = '#1d1d1b'; g.stroke();
+  g.fillStyle = '#1d1d1b'; g.fillRect(0, 520, 900, 180);
+  g.fillStyle = '#fffdf7'; g.font = '800 72px "Bricolage Grotesque", sans-serif'; g.fillText(txt, 50, 610);
+  g.font = '600 24px "IBM Plex Mono", monospace'; g.fillText('SAMPLE POSTCARD · NO. 0' + (i + 1), 50, 660);
+  for (let k = 0; k < 5; k++) { g.strokeStyle = '#1d1d1b'; g.lineWidth = 6; g.beginPath(); g.moveTo(60 + k * 40, 120); g.lineTo(60 + k * 40, 300 - k * 14); g.stroke(); }
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+}
+async function addSamples() {
+  const S = [['first sunrise', 'the first sunrise of the trip — nobody wanted to leave', -380, false], ['lost & found', 'got lost, found the best noodles in town', -210, false], ['2am laugh', 'your laugh at 2am on the kitchen floor', -64, true], ['rained out', 'the picnic that got rained out (best day anyway)', -4, false]];
+  let k = 0;
+  for (const [txt, cap, off, core] of S) {
+    const d = new Date(); d.setDate(d.getDate() + off);
+    const m = { id: uid(), type: 'image', blob: await makeSample(k++, txt), date: dateKey(d), caption: cap, core, created: Date.now() + k };
+    mems.push(m); await persist(() => idb.put(m));
+  }
+  refresh(); toast('Added 4 sample postcards — delete them any time');
+}
+
+/* ============================== actions ============================== */
+const A = {
+  close: (_, el) => closeWin(el.closest('.win').dataset.win),
+  zoom: (_, el) => el.closest('.win').classList.toggle('max'),
+  open: arg => openWin(arg === 'walk' ? (A.walk(), null) : arg),
+  walk: () => openWalk(sorted('asc').map(m => m.id), 0, true),
+  filter: arg => { memFilter = arg; refresh(); },
+  sort: () => { memSort = memSort === 'desc' ? 'asc' : 'desc'; refresh(); },
+  view: (arg, el) => { const ctx = el.closest('[data-ctx]')?.dataset.ctx; const ids = ctxList(ctx); openWalk(ids, Math.max(0, ids.indexOf(arg))); },
+  'cal-prev': () => { cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } refresh(); },
+  'cal-next': () => { cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; } refresh(); },
+  'cal-today': () => { const t = new Date(); cal = { y: t.getFullYear(), m: t.getMonth(), sel: dateKey(t) }; refresh(); },
+  'cal-day': arg => { cal.sel = cal.sel === arg ? null : arg; refresh(); },
+  'add-here': arg => { addDate = arg; pending.forEach(() => {}); openWin('add'); $('#fileMedia').click(); $('#fileMedia').dataset.date = arg; },
+  pick: () => $('#fileMedia').click(),
+  'pend-remove': arg => { URL.revokeObjectURL(pending[+arg].thumb); pending.splice(+arg, 1); renderPending(); },
+  'save-pending': () => savePending(),
+  'clear-pending': () => { pending.forEach(p => URL.revokeObjectURL(p.thumb)); pending = []; renderPending(); },
+  sample: () => addSamples(),
+  'toggle-music': () => Player.toggle(),
+  'music-upload': () => $('#fileMusic').click(),
+  'music-reset': async () => { musicRec = null; await persist(() => idb.delKey('music')); const was = Player.setSource(null); if (was) Player.play(); const s = $('#sMusic'); if (s) s.textContent = '♪ ' + Player.name; refresh(); toast('Back to the music box loop'); },
+  gift: async () => { toast('Packing your memories…'); try { download(await buildGift(), slug() + '.html'); toast('Gift file saved — send it to someone ✦'); } catch (e) { console.error(e); toast('Something went wrong building the file'); } },
+  'gift-share': async () => { try { const f = new File([await buildGift()], slug() + '.html', { type: 'text/html' }); if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: meta.title }); else toast('Sharing files is not supported here — use Download'); } catch (e) { if (e.name !== 'AbortError') toast('Could not share — use Download instead'); } },
+  backup: async () => { download(new Blob([JSON.stringify(await serialize())], { type: 'application/json' }), slug() + '-backup.json'); toast('Backup saved ✦'); },
+  import: () => $('#fileImport').click(),
+  'reset-all': async () => {
+    if (!confirm('Erase ALL memories from this browser? This cannot be undone.')) return;
+    mems = []; urls.clear(); musicRec = null; await persist(async () => { await idb.clear(); await idb.delKey('music'); });
+    Player.setSource(null); refresh(); toast('All cleared');
+  },
+  'walk-close': () => closeWalk(),
+  'walk-prev': () => walkGo(-1),
+  'walk-next': () => walkGo(1),
+  'walk-auto': () => { W.auto = !W.auto; renderWalk(); },
+  'walk-core': async () => { const m = byId(W.ids[W.i]); m.core = !m.core; await persist(() => idb.put(m)); renderWalk(); refresh(); },
+  'walk-edit': () => { W.edit = !W.edit; W.auto = false; renderWalk(); },
+  'walk-save': async () => { const m = byId(W.ids[W.i]); m.date = $('#eDate').value || m.date; m.caption = $('#eCap').value.trim(); await persist(() => idb.put(m)); W.edit = false; renderWalk(); refresh(); },
+  'walk-del': async () => {
+    if (!confirm('Delete this memory for good?')) return;
+    const id = W.ids[W.i]; mems = mems.filter(m => m.id !== id); urls.delete(id); await persist(() => idb.del(id));
+    W.ids.splice(W.i, 1); refresh(); if (!W.ids.length) closeWalk(); else { W.i = Math.min(W.i, W.ids.length - 1); renderWalk(); }
+  },
+};
+document.addEventListener('click', e => {
+  const ico = e.target.closest('.ico');
+  if (ico) {
+    $$('.ico.sel').forEach(x => x.classList.remove('sel')); ico.classList.add('sel');
+    if (matchMedia('(pointer:coarse)').matches || innerWidth <= 820) { ico.dispatchEvent(new Event('dblclick', { bubbles: true })); }
+    return;
+  }
+  const t = e.target.closest('[data-act]'); if (!t || !A[t.dataset.act]) return;
+  A[t.dataset.act](t.dataset.arg, t);
+});
+document.addEventListener('dblclick', e => {
+  const ico = e.target.closest('.ico'); if (!ico) return;
+  const id = ico.dataset.ico; id === 'walk' ? A.walk() : openWin(id);
+});
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if ((e.key === 'Enter' || e.key === ' ') && t.matches && t.matches('[data-act][tabindex],.drop,#splash') && !t.matches('input,textarea')) { e.preventDefault(); t.click(); return; }
+  if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable) return;
+  if (!$('#walk').hidden) {
+    if (e.key === 'Escape') closeWalk(); else if (e.key === 'ArrowRight') walkGo(1); else if (e.key === 'ArrowLeft') walkGo(-1);
+    return;
+  }
+  if (e.key === 'Escape') { const ids = Object.keys(WIN); if (ids.length) closeWin(ids.sort((a, b) => WIN[b].el.style.zIndex - WIN[a].el.style.zIndex)[0]); }
+});
+
+/* inputs */
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.pi !== undefined) { const p = pending[+t.dataset.pi]; if (p) p[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; }
+  if (t.id === 'sTitle') { meta.title = t.value.trim() || OCC[meta.occasion].title; saveMeta(); applyMeta(); }
+  if (t.id === 'sTag') { meta.tagline = t.value.trim() || OCC[meta.occasion].tag; saveMeta(); applyMeta(); }
+  if (t.id === 'vol') { Player.vol = +t.value; Player.applyVol(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.pi !== undefined && t.type === 'checkbox') { const p = pending[+t.dataset.pi]; if (p) p.core = t.checked; }
+  if (t.id === 'sOcc') {
+    meta.occasion = t.value; const o = OCC[t.value];
+    if (t.value !== 'custom') { meta.title = o.title; meta.tagline = o.tag; $('#sTitle').value = meta.title; $('#sTag').value = meta.tagline; }
+    saveMeta(); applyMeta();
+  }
+});
+$('#fileMedia').addEventListener('change', e => { const d = e.target.dataset.date; if (d) { addDate = d; delete e.target.dataset.date; } queueFiles(e.target.files); e.target.value = ''; });
+$('#fileMusic').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  musicRec = { blob: f, name: f.name.replace(/\.[^.]+$/, '') };
+  await persist(() => idb.set('music', musicRec));
+  Player.setSource(musicRec); await Player.play(); refresh();
+  const s = $('#sMusic'); if (s) s.textContent = '♪ ' + Player.name; toast('Music updated ♪');
+});
+$('#fileImport').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    let text = await f.text();
+    if (/^\s*</.test(text)) { const m = text.match(/<script id="memory-data" type="application\/json">([\s\S]*?)<\/script>/); if (!m) throw new Error('no data'); text = m[1]; }
+    const data = await hydrate(JSON.parse(text));
+    if (!confirm(`Import ${data.mems.length} memories? Existing ones are kept.${data.meta.title ? `\nThe title becomes “${data.meta.title}”.` : ''}`)) return;
+    const have = new Set(mems.map(m => m.id));
+    for (const m of data.mems) if (!have.has(m.id)) { mems.push(m); await persist(() => idb.put(m)); }
+    meta = data.meta; saveMeta(); applyMeta();
+    if (data.music) { musicRec = data.music; await persist(() => idb.set('music', musicRec)); Player.setSource(musicRec); }
+    refresh(); toast('Imported ✦');
+  } catch (err) { console.warn(err); toast('That file doesn’t look like a memory lane backup'); }
+});
+
+/* drag & drop onto the desk */
+const desk = $('#desk');
+['dragenter', 'dragover'].forEach(ev => desk.addEventListener(ev, e => { if (VIEWER || !e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); desk.classList.add('drop'); }));
+['dragleave', 'drop'].forEach(ev => desk.addEventListener(ev, e => { if (e.target === desk || ev === 'drop') desk.classList.remove('drop'); }));
+document.addEventListener('drop', e => { if (VIEWER) return; e.preventDefault(); desk.classList.remove('drop'); if (e.dataTransfer && e.dataTransfer.files.length) queueFiles(e.dataTransfer.files); });
+document.addEventListener('dragover', e => e.preventDefault());
+
+/* ============================== splash & fun ============================== */
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const cols = ['#ff5a1f', '#3a5bff', '#d7f25c', '#ffe45c'];
+  for (let i = 0; i < 70; i++) {
+    const c = document.createElement('i'); c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw'; c.style.background = cols[i % 4];
+    c.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px'); c.style.setProperty('--rot', (Math.random() * 900 - 450) + 'deg');
+    c.style.animationDuration = 2.2 + Math.random() * 2.2 + 's'; c.style.animationDelay = Math.random() * 0.8 + 's';
+    document.body.appendChild(c); setTimeout(() => c.remove(), 5600);
+  }
+}
+let entered = false;
+function enter() {
+  if (entered) return; entered = true;
+  $('#splash').classList.add('gone'); setTimeout(() => $('#splash').remove(), 600);
+  Player.play();
+  if (meta.occasion === 'birthday') confetti();
+}
+$('#splash').addEventListener('click', enter);
+
+function tickClock() { const d = new Date(); $('#clock').textContent = d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+/* ============================== boot ============================== */
+(async function boot() {
+  renderIcons(); tickClock(); setInterval(tickClock, 30000);
+  try {
+    if (VIEWER) {
+      const data = await hydrate(JSON.parse(embeddedEl.textContent));
+      meta = data.meta; mems = data.mems; musicRec = data.music;
+    } else {
+      try { Object.assign(meta, JSON.parse(localStorage.getItem('memorylane.meta') || '{}')); } catch {}
+      try {
+        await idb.open();
+        mems = (await idb.all()) || [];
+        musicRec = (await idb.get('music')) || null;
+      } catch (e) { canSave = false; console.warn('storage unavailable', e); }
+    }
+  } catch (e) { console.error(e); toast('Could not load the memories'); }
+  if (musicRec) Player.setSource(musicRec);
+  Player.ui(); applyMeta(); renderDesk();
+  makeEditable($('#title'), 'title', 60, () => OCC[meta.occasion].title);
+  makeEditable($('#tag'), 'tagline', 160, () => OCC[meta.occasion].tag);
+  const last = sorted('desc')[0]; if (last) { const [y, m] = last.date.split('-').map(Number); cal.y = y; cal.m = m - 1; }
+  if (!canSave && !VIEWER) setTimeout(() => toast('Heads up: this browser blocks saving. Export backups!'), 2000);
+})();
+</script>
+</body>
+</html>
