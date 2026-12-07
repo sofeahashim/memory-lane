@@ -98,7 +98,8 @@ button.chip:hover{background:var(--lime)}
 .hint{margin:.9rem 0 0;font:.86rem var(--mono);color:var(--muted)}
 
 /* ---------- sticky ---------- */
-.sticky{position:absolute;right:11rem;bottom:3.4rem;width:14.5rem;background:var(--yellow);border:2px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:1rem 1.1rem 1.1rem;rotate:3deg;z-index:8}
+.sticky{position:absolute;right:11rem;bottom:3.4rem;width:14.5rem;background:var(--yellow);border:2px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:1rem 1.1rem 1.1rem;rotate:3deg;z-index:8;translate:var(--sx,0px) var(--sy,0px);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.sticky.moving{cursor:grabbing;box-shadow:9px 9px 0 var(--ink)}
 .sticky h3{margin:0 0 .7rem;font:600 .86rem var(--mono);letter-spacing:.04em}
 .sticky ul{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
 .sticky li{font-size:.95rem;line-height:1.2;cursor:pointer;display:flex;gap:.45rem}
@@ -121,6 +122,10 @@ button.chip:hover{background:var(--lime)}
 .prow2{display:flex;align-items:center;gap:.6rem;margin-top:.7rem;font-size:.86rem;color:var(--muted-dark)}
 .prow2 input[type=range]{flex:1;accent-color:var(--orange);height:.8rem}
 .prow2 button{white-space:nowrap;background:none;border:0;color:var(--paper);font:inherit;cursor:pointer;text-decoration:underline}
+
+#pill{display:none;position:fixed;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));z-index:290;align-items:center;gap:.8rem;background:var(--ink);color:var(--paper);border:0;border-radius:3rem;padding:.4rem .4rem .4rem 1.1rem;box-shadow:4px 4px 0 var(--orange);font:.9rem var(--mono);cursor:pointer}
+#pill span{max-width:10rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pill b{width:2.6rem;height:2.6rem;border-radius:50%;background:var(--lime);color:var(--ink);display:grid;place-items:center;font-size:.86rem}
 
 /* ---------- icons ---------- */
 #icons{position:absolute;right:1.3rem;top:1.1rem;bottom:2.5rem;display:flex;flex-flow:column wrap;align-content:flex-end;gap:1rem 1rem;z-index:4}
@@ -200,6 +205,7 @@ textarea{resize:vertical;min-height:4.2rem}
 .pend .th{width:4.4rem;height:4.4rem;border:2px solid var(--ink);object-fit:cover;background:var(--ink)}
 .pend .f{display:grid;gap:.4rem}
 .pend .f input[type=text],.pend .f input[type=date]{padding:.3rem .45rem;font-size:.85rem}
+.pend .f textarea{padding:.3rem .45rem;font-size:.85rem;min-height:3.4rem}
 .pend .row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
 .pend label.ck{font:.7rem var(--mono);display:flex;gap:.3rem;align-items:center;cursor:pointer}
 .sect{border-top:2px dashed var(--ink);margin-top:1.2rem;padding-top:1rem}
@@ -219,6 +225,7 @@ textarea{resize:vertical;min-height:4.2rem}
 .winfo{border-left:2px solid var(--ink);padding:1rem;display:flex;flex-direction:column;gap:.9rem;overflow:auto}
 .winfo time{font:600 .86rem var(--mono)}
 .winfo .text{font-size:1.45rem;line-height:1.15;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
+.winfo .note{margin:0;font-size:1.05rem;font-weight:400;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .winfo .text.none{font-size:1rem;font-weight:400;color:var(--muted)}
 .winfo .acts{display:flex;flex-wrap:wrap;gap:.5rem}
 .winfo .nav{margin-top:auto;display:grid;gap:.6rem}
@@ -247,7 +254,11 @@ body.viewer .owner-only{display:none!important}
   #hero{width:100%;max-width:30rem}
   #icons{flex-flow:row wrap;justify-content:center;gap:1.2rem .6rem;order:3}
   .sticky{width:min(16rem,100%)}
-  #player{width:100%;max-width:30rem}
+  #player{display:none}
+  #pill{display:flex}
+  #desk{padding-bottom:6rem}
+  #desk>.sticky{translate:var(--sx,0px) var(--sy,0px)!important}
+  .wb{padding-bottom:5.5rem}
   .tip{display:none}
   #windows .win{margin-top:0!important;position:fixed!important;left:6px!important;right:6px!important;top:calc(var(--menu-h) + 6px)!important;bottom:6px!important;width:auto!important;height:auto!important}
   .walk-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
@@ -305,6 +316,8 @@ body.viewer .owner-only{display:none!important}
   <p class="tip">Tip: double-click an icon to open a window. Drag windows by their title bar.</p>
 </main>
 
+<button id="pill" data-act="toggle-music" aria-label="Turn music on or off"><span id="pillText">♪ muted</span><b id="pillBtn">▷</b></button>
+
 <div id="windows"></div>
 
 <div id="walk" hidden>
@@ -359,6 +372,7 @@ const fmtDate = k => { const [y, m, d] = k.split('-').map(Number); return new Da
 const fmtMonth = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toLowerCase(); };
 const sorted = (dir = 'asc') => [...mems].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.created - b.created) * (dir === 'asc' ? 1 : -1));
 const byId = id => mems.find(m => m.id === id);
+const upgrade = m => (m.title === undefined ? { ...m, title: m.caption || '', caption: '' } : m);
 
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -389,13 +403,13 @@ const fromDataURL = async d => (await fetch(d)).blob();
 
 async function serialize() {
   const out = { v: 1, meta, mems: [], music: null };
-  for (const m of sorted('asc')) out.mems.push({ id: m.id, type: m.type, date: m.date, caption: m.caption, core: m.core, created: m.created, data: await toDataURL(m.blob) });
+  for (const m of sorted('asc')) out.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, data: await toDataURL(m.blob) });
   if (musicRec) out.music = { name: musicRec.name, data: await toDataURL(musicRec.blob) };
   return out;
 }
 async function hydrate(data) {
   const list = [];
-  for (const m of data.mems || []) list.push({ id: m.id || uid(), type: m.type, blob: await fromDataURL(m.data), date: m.date, caption: m.caption || '', core: !!m.core, created: m.created || Date.now() });
+  for (const m of data.mems || []) list.push(upgrade({ id: m.id || uid(), type: m.type, blob: await fromDataURL(m.data), date: m.date, title: m.title, caption: m.caption || '', core: !!m.core, created: m.created || Date.now() }));
   const music = data.music ? { name: data.music.name, blob: await fromDataURL(data.music.data) } : null;
   return { meta: { ...DEFAULT_META, ...(data.meta || {}) }, mems: list, music };
 }
@@ -491,6 +505,9 @@ const Player = {
     const fmt = s => `${pad(Math.floor(s / 60))}:${pad(Math.floor(s % 60))}`;
     $('#pbtn').textContent = this.playing ? '❚❚' : '▷';
     $('#trk').textContent = '♪ ' + this.name;
+    const pt = this.playing ? '♪ ' + this.name.split(' — ')[0] : '♪ muted';
+    if ($('#pillText').textContent !== pt) $('#pillText').textContent = pt;
+    $('#pillBtn').textContent = this.playing ? '❚❚' : '▷';
     $('#tcur').textContent = fmt(this.pos()); $('#tdur').textContent = fmt(this.dur());
     $('#prog').style.width = (this.dur() ? this.pos() / this.dur() * 100 : 0) + '%';
   },
@@ -555,6 +572,30 @@ document.addEventListener('pointermove', e => {
 });
 document.addEventListener('pointerup', () => { drag = null; });
 
+/* the sticky note can be moved with mouse or finger; a short tap still opens things */
+(() => {
+  const note = $('#sticky'); let d = null, moved = false;
+  note.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    moved = false;
+    d = { x: e.clientX, y: e.clientY, sx: parseFloat(note.style.getPropertyValue('--sx')) || 0, sy: parseFloat(note.style.getPropertyValue('--sy')) || 0, r: note.getBoundingClientRect() };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!d) return;
+    let dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!moved && Math.hypot(dx, dy) < 6) return;
+    if (!moved) { moved = true; note.classList.add('moving'); note.style.zIndex = ++zTop; }
+    const b = $('#desk').getBoundingClientRect();
+    dx = Math.min(Math.max(dx, b.left - d.r.left), b.right - d.r.right);
+    dy = Math.min(Math.max(dy, b.top - d.r.top), Math.max(b.bottom - d.r.bottom, 0));
+    note.style.setProperty('--sx', d.sx + dx + 'px'); note.style.setProperty('--sy', d.sy + dy + 'px');
+  });
+  const end = () => { d = null; note.classList.remove('moving'); };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+  note.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+})();
+
 /* ============================== renderers ============================== */
 let memFilter = 'all', memSort = 'desc';
 const rot = i => [-1.2, 0.8, -0.5, 1.3, -0.9, 0.4][i % 6];
@@ -569,9 +610,9 @@ function memList() {
 function cardHTML(m, i) {
   const u = url(m);
   const media = m.type === 'image'
-    ? `<img src="${u}" alt="${esc(m.caption || 'a memory')}" loading="lazy">`
+    ? `<img src="${u}" alt="${esc(m.title || 'a memory')}" loading="lazy">`
     : `<div class="vid"><video src="${u}#t=0.1" preload="metadata" muted playsinline></video><b class="play">▶ video</b></div>`;
-  return `<article class="card" style="--r:${rot(i)}" data-act="view" data-arg="${m.id}" tabindex="0" role="button" aria-label="Open memory from ${fmtDate(m.date)}">${m.core ? '<i class="star" title="core memory">★</i>' : ''}${media}<div class="cap"><time>${fmtDate(m.date)}</time>${m.caption ? `<p>${esc(m.caption)}</p>` : ''}</div></article>`;
+  return `<article class="card" style="--r:${rot(i)}" data-act="view" data-arg="${m.id}" tabindex="0" role="button" aria-label="Open memory from ${fmtDate(m.date)}">${m.core ? '<i class="star" title="core memory">★</i>' : ''}${media}<div class="cap"><time>${fmtDate(m.date)}</time>${m.title ? `<p>${esc(m.title)}</p>` : ''}</div></article>`;
 }
 function emptyHTML() {
   return `<div class="empty"><h3>Nothing here yet.</h3><p>${VIEWER ? 'This lane is still empty.' : 'Add your first photo or video — a caption is optional.'}</p>
@@ -602,7 +643,7 @@ function renderCore(b) {
     l.map((m, i) => {
       const u = url(m);
       const media = m.type === 'image' ? `<img src="${u}" alt="">` : `<video src="${u}#t=0.1" preload="metadata" muted playsinline></video>`;
-      return `<figure class="orb" style="--c:${COLORS[i % 4]}" data-act="view" data-arg="${m.id}" tabindex="0" role="button"><div class="orbimg">${media}</div><figcaption><time>${fmtDate(m.date)}</time>${m.caption ? esc(m.caption) : '<span class="muted">untitled moment</span>'}</figcaption></figure>`;
+      return `<figure class="orb" style="--c:${COLORS[i % 4]}" data-act="view" data-arg="${m.id}" tabindex="0" role="button"><div class="orbimg">${media}</div><figcaption><time>${fmtDate(m.date)}</time>${m.title ? esc(m.title) : '<span class="muted">untitled moment</span>'}</figcaption></figure>`;
     }).join('') + '</div>';
 }
 
@@ -634,13 +675,14 @@ function renderCalendar(b) {
 /* ----- add ----- */
 let pending = [], addDate = dateKey(new Date());
 function renderAdd(b) {
-  b.innerHTML = `<div class="drop" data-act="pick" tabindex="0" role="button"><b>+ Drop photos &amp; videos here</b><span>or click to choose files · captions are optional</span></div><div id="pendList"></div><div class="btns" id="pendBtns"></div>`;
+  b.innerHTML = `<div class="drop" data-act="pick" tabindex="0" role="button"><b>+ Drop photos &amp; videos here</b><span>or click to choose files · title and caption are optional</span></div><div id="pendList"></div><div class="btns" id="pendBtns"></div>`;
   renderPending();
 }
 function renderPending() {
   const list = $('#pendList'); if (!list) return;
   list.innerHTML = pending.map((p, i) => `<div class="pend">${p.type === 'image' ? `<img class="th" src="${p.thumb}" alt="">` : `<video class="th" src="${p.thumb}#t=0.1" muted preload="metadata"></video>`}
-    <div class="f"><input type="text" data-pi="${i}" data-f="caption" placeholder="a few words… (optional)" value="${esc(p.caption)}" maxlength="400">
+    <div class="f"><input type="text" data-pi="${i}" data-f="title" placeholder="title (optional)" aria-label="Title" value="${esc(p.title)}" maxlength="80">
+    <textarea data-pi="${i}" data-f="caption" placeholder="caption or little note (optional)" aria-label="Caption" maxlength="600">${esc(p.caption)}</textarea>
     <div class="row"><input type="date" data-pi="${i}" data-f="date" value="${p.date}" style="width:auto"><label class="ck"><input type="checkbox" data-pi="${i}" data-f="core" ${p.core ? 'checked' : ''}> ★ core memory</label></div></div>
     <button class="btn sm" data-act="pend-remove" data-arg="${i}" aria-label="Remove">✕</button></div>`).join('');
   $('#pendBtns').innerHTML = pending.length ? `<button class="btn primary" data-act="save-pending">Save ${pending.length} memor${pending.length === 1 ? 'y' : 'ies'}</button><button class="btn" data-act="clear-pending">Clear</button>` : '';
@@ -649,7 +691,7 @@ function queueFiles(files) {
   const ok = [...files].filter(f => /^(image|video)\//.test(f.type));
   if (!ok.length) { toast('Only photos and videos can be added'); return; }
   if (ok.length < files.length) toast('Skipped files that are not photos or videos');
-  ok.forEach(f => pending.push({ file: f, type: f.type.startsWith('video') ? 'video' : 'image', thumb: URL.createObjectURL(f), caption: '', core: false, date: f.lastModified ? dateKey(new Date(f.lastModified)) : addDate }));
+  ok.forEach(f => pending.push({ file: f, type: f.type.startsWith('video') ? 'video' : 'image', thumb: URL.createObjectURL(f), title: '', caption: '', core: false, date: f.lastModified ? dateKey(new Date(f.lastModified)) : addDate }));
   openWin('add'); renderPending();
 }
 async function shrink(file) {
@@ -667,7 +709,7 @@ async function savePending() {
   const n = pending.length; if (!n) return;
   for (const p of pending) {
     const blob = p.type === 'image' ? await shrink(p.file) : p.file;
-    const m = { id: uid(), type: p.type, blob, date: p.date || dateKey(new Date()), caption: p.caption.trim(), core: p.core, created: Date.now() };
+    const m = { id: uid(), type: p.type, blob, date: p.date || dateKey(new Date()), title: p.title.trim(), caption: p.caption.trim(), core: p.core, created: Date.now() };
     mems.push(m); await persist(() => idb.put(m));
     URL.revokeObjectURL(p.thumb);
   }
@@ -706,7 +748,7 @@ function renderDesk() {
   $('#status').textContent = VIEWER ? '● a gift for you' : `● ${n} memor${n === 1 ? 'y' : 'ies'}`;
   const core = sorted('desc').filter(m => m.core);
   $('#sticky').innerHTML = `<h3>CORE MEMORIES</h3>` + (core.length
-    ? `<ul>${core.slice(0, 4).map(m => `<li data-act="view" data-arg="${m.id}" data-ctx="core" tabindex="0"><b>★</b><span>${m.caption ? esc(m.caption.length > 48 ? m.caption.slice(0, 46) + '…' : m.caption) : fmtDate(m.date)}</span></li>`).join('')}</ul><button class="more" data-act="open" data-arg="core">→ see them all</button>`
+    ? `<ul>${core.slice(0, 4).map(m => `<li data-act="view" data-arg="${m.id}" data-ctx="core" tabindex="0"><b>★</b><span>${m.title ? esc(m.title.length > 48 ? m.title.slice(0, 46) + '…' : m.title) : fmtDate(m.date)}</span></li>`).join('')}</ul><button class="more" data-act="open" data-arg="core">→ see them all</button>`
     : `<ul><li style="cursor:default"><b>☆</b><span>none pinned yet</span></li>${VIEWER ? '' : '<li style="cursor:default"><b>☆</b><span>open a memory &amp; press “★ Core”</span></li>'}</ul>`);
 }
 const ICONS = [
@@ -768,7 +810,7 @@ function renderWalk() {
   const m = byId(W.ids[W.i]); if (!m) { closeWalk(); return; }
   const media = $('#wMedia'), u = url(m);
   media.classList.remove('fade'); void media.offsetWidth; media.classList.add('fade');
-  media.innerHTML = m.type === 'image' ? `<img src="${u}" alt="${esc(m.caption || 'memory')}">` : `<video src="${u}" controls playsinline ${W.auto ? 'autoplay' : ''}></video>`;
+  media.innerHTML = m.type === 'image' ? `<img src="${u}" alt="${esc(m.title || 'memory')}">` : `<video src="${u}" controls playsinline ${W.auto ? 'autoplay' : ''}></video>`;
   Player.duck = false; Player.applyVol();
   const v = $('video', media);
   if (v) {
@@ -779,11 +821,13 @@ function renderWalk() {
   $('#wTitle').textContent = `memory_${pad(W.i + 1)}.${m.type === 'image' ? 'jpg' : 'mp4'}  (${W.i + 1}/${W.ids.length})`;
   const info = $('#wInfo');
   if (W.edit && !VIEWER) {
-    info.innerHTML = `<div class="field"><label for="eDate">date</label><input type="date" id="eDate" value="${m.date}"></div><div class="field"><label for="eCap">caption (optional)</label><textarea id="eCap" maxlength="400">${esc(m.caption)}</textarea></div><div class="acts"><button class="btn primary sm" data-act="walk-save">Save</button><button class="btn sm" data-act="walk-edit">Cancel</button></div>`;
+    info.innerHTML = `<div class="field"><label for="eDate">date</label><input type="date" id="eDate" value="${m.date}"></div><div class="field"><label for="eTitle">title (optional)</label><input type="text" id="eTitle" maxlength="80" value="${esc(m.title)}"></div><div class="field"><label for="eCap">caption (optional)</label><textarea id="eCap" maxlength="600">${esc(m.caption)}</textarea></div><div class="acts"><button class="btn primary sm" data-act="walk-save">Save</button><button class="btn sm" data-act="walk-edit">Cancel</button></div>`;
   } else {
     info.innerHTML = `<time>${new Date(m.date + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time>
       ${m.core ? '<span class="badge">★ CORE MEMORY</span>' : ''}
-      <div class="text ${m.caption ? '' : 'none'}">${m.caption ? esc(m.caption) : 'no caption — just the moment.'}</div>
+      ${m.title ? `<div class="text">${esc(m.title)}</div>` : ''}
+      ${m.caption ? `<p class="note">${esc(m.caption)}</p>` : ''}
+      ${m.title || m.caption ? '' : '<div class="text none">no words — just the moment.</div>'}
       <div class="acts owner-only"><button class="btn sm ${m.core ? 'lime' : ''}" data-act="walk-core">${m.core ? '★ Core' : '☆ Make core'}</button><button class="btn sm" data-act="walk-edit">✎ Edit</button><button class="btn sm danger" data-act="walk-del">Delete</button></div>
       <div class="nav"><div class="dots">${W.ids.length <= 40 ? W.ids.map((_, k) => `<i class="${k === W.i ? 'on' : ''}"></i>`).join('') : ''}</div>
       ${W.auto ? '<div class="autobar"><i id="autoFill"></i></div>' : ''}
@@ -813,7 +857,7 @@ async function addSamples() {
   let k = 0;
   for (const [txt, cap, off, core] of S) {
     const d = new Date(); d.setDate(d.getDate() + off);
-    const m = { id: uid(), type: 'image', blob: await makeSample(k++, txt), date: dateKey(d), caption: cap, core, created: Date.now() + k };
+    const m = { id: uid(), type: 'image', blob: await makeSample(k++, txt), date: dateKey(d), title: txt, caption: cap, core, created: Date.now() + k };
     mems.push(m); await persist(() => idb.put(m));
   }
   refresh(); toast('Added 4 sample postcards — delete them any time');
@@ -856,7 +900,7 @@ const A = {
   'walk-auto': () => { W.auto = !W.auto; renderWalk(); },
   'walk-core': async () => { const m = byId(W.ids[W.i]); m.core = !m.core; await persist(() => idb.put(m)); renderWalk(); refresh(); },
   'walk-edit': () => { W.edit = !W.edit; W.auto = false; renderWalk(); },
-  'walk-save': async () => { const m = byId(W.ids[W.i]); m.date = $('#eDate').value || m.date; m.caption = $('#eCap').value.trim(); await persist(() => idb.put(m)); W.edit = false; renderWalk(); refresh(); },
+  'walk-save': async () => { const m = byId(W.ids[W.i]); m.date = $('#eDate').value || m.date; m.title = $('#eTitle').value.trim(); m.caption = $('#eCap').value.trim(); await persist(() => idb.put(m)); W.edit = false; renderWalk(); refresh(); },
   'walk-del': async () => {
     if (!confirm('Delete this memory for good?')) return;
     const id = W.ids[W.i]; mems = mems.filter(m => m.id !== id); urls.delete(id); await persist(() => idb.del(id));
@@ -969,7 +1013,7 @@ function tickClock() { const d = new Date(); $('#clock').textContent = d.toLocal
       try { Object.assign(meta, JSON.parse(localStorage.getItem('memorylane.meta') || '{}')); } catch {}
       try {
         await idb.open();
-        mems = (await idb.all()) || [];
+        mems = ((await idb.all()) || []).map(upgrade);
         musicRec = (await idb.get('music')) || null;
       } catch (e) { canSave = false; console.warn('storage unavailable', e); }
     }
