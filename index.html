@@ -365,7 +365,7 @@ let meta = { ...DEFAULT_META };
 let mems = [];            // {id,type,blob,date,caption,core,created}
 let musicRec = null;      // {blob,name}
 const urls = new Map();
-const url = m => { if (!urls.has(m.id)) urls.set(m.id, URL.createObjectURL(m.blob)); return urls.get(m.id); };
+const url = m => { if (m.src) return m.src; if (!urls.has(m.id)) urls.set(m.id, URL.createObjectURL(m.blob)); return urls.get(m.id); };
 
 const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fmtDate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
@@ -409,8 +409,9 @@ async function serialize() {
 }
 async function hydrate(data) {
   const list = [];
-  for (const m of data.mems || []) list.push(upgrade({ id: m.id || uid(), type: m.type, blob: await fromDataURL(m.data), date: m.date, title: m.title, caption: m.caption || '', core: !!m.core, created: m.created || Date.now() }));
-  const music = data.music ? { name: data.music.name, blob: await fromDataURL(data.music.data) } : null;
+  if (!VIEWER && (data.mems || []).some(m => m.src)) throw new Error('website export, not a backup');
+  for (const m of data.mems || []) list.push(upgrade({ id: m.id || uid(), type: m.type, ...(m.src ? { src: m.src } : { blob: await fromDataURL(m.data) }), date: m.date, title: m.title, caption: m.caption || '', core: !!m.core, created: m.created || Date.now() }));
+  const music = data.music ? { name: data.music.name, ...(data.music.src ? { src: data.music.src } : { blob: await fromDataURL(data.music.data) }) } : null;
   return { meta: { ...DEFAULT_META, ...(data.meta || {}) }, mems: list, music };
 }
 const estSize = () => (mems.reduce((a, m) => a + m.blob.size, 0) + (musicRec ? musicRec.blob.size : 0)) * 1.37;
@@ -419,13 +420,54 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 const slug = () => (meta.title || 'memory-lane').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'memory-lane';
 
 async function buildGift() {
-  const json = JSON.stringify(await serialize()).replace(/</g, '\\u003c');
+  return new Blob([pageWith(await serialize())], { type: 'text/html' });
+}
+function pageWith(data) {
+  const json = JSON.stringify(data).replace(/</g, '\\u003c');
   const cut = SRC.indexOf('</head>');   // only touch the real <head>, never this script's own text
   const head = SRC.slice(0, cut)
     .replace(/<script id="memory-data"[\s\S]*?<\/script>\s*/, '')
     .replace(/<title>[\s\S]*?<\/title>/, () => '<title>' + esc(meta.title) + '</title>');
   const html = head + '<script id="memory-data" type="application/json">' + json + '<\/script>\n' + SRC.slice(cut);
-  return new Blob([html], { type: 'text/html' });
+  return html;
+}
+
+/* ----- export as website: index.html + media/ files, zipped without compression ----- */
+const GH_FILE = 100 * 1024 * 1024, GH_SITE = 1024 * 1024 * 1024;
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/wav': 'wav', 'audio/ogg': 'ogg' };
+const extOf = (blob, fallback) => EXT[blob.type] || fallback;
+const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+async function crc32(blob) {
+  let c = 0xFFFFFFFF;
+  for (let at = 0; at < blob.size; at += 4194304) {
+    const b = new Uint8Array(await blob.slice(at, at + 4194304).arrayBuffer());
+    for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8);
+  }
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+async function makeZip(files) {
+  const rec = fields => { const size = fields.reduce((a, f) => a + f[0], 0), v = new DataView(new ArrayBuffer(size)); let o = 0; for (const [n, x] of fields) { n === 2 ? v.setUint16(o, x, true) : v.setUint32(o, x, true); o += n; } return v.buffer; };
+  const parts = [], dir = []; let offset = 0, dirSize = 0;
+  for (const { name, blob } of files) {
+    const n = new TextEncoder().encode(name), crc = await crc32(blob);
+    const common = [[2, 20], [2, 0x0800], [2, 0], [2, 0], [2, 33], [4, crc], [4, blob.size], [4, blob.size], [2, n.length], [2, 0]];
+    parts.push(rec([[4, 0x04034b50], ...common]), n, blob);
+    dir.push(rec([[4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]]), n);
+    offset += 30 + n.length + blob.size; dirSize += 46 + n.length;
+  }
+  if (offset + dirSize > 0xFFFFFFFF) throw new Error('over 4 GB');
+  return new Blob([...parts, ...dir, rec([[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, dirSize], [4, offset], [2, 0]])], { type: 'application/zip' });
+}
+async function buildSite() {
+  const data = { v: 1, meta, mems: [], music: null }, files = [];
+  sorted('asc').forEach((m, i) => {
+    const src = `media/${String(i + 1).padStart(3, '0')}.${extOf(m.blob, m.type === 'video' ? 'mp4' : 'jpg')}`;
+    files.push({ name: src, blob: m.blob });
+    data.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, src });
+  });
+  if (musicRec) { const src = 'media/music.' + extOf(musicRec.blob, 'mp3'); files.push({ name: src, blob: musicRec.blob }); data.music = { name: musicRec.name, src }; }
+  files.unshift({ name: 'index.html', blob: new Blob([pageWith(data)], { type: 'text/html' }) });
+  return makeZip(files);
 }
 
 /* ============================== music ============================== */
@@ -494,7 +536,7 @@ const Player = {
     this.started = false;
     if (rec) {
       this.kind = 'file'; this.name = rec.name;
-      this.audio = new Audio(URL.createObjectURL(rec.blob)); this.audio.loop = true; this.audio.preload = 'auto';
+      this.audio = new Audio(rec.src || URL.createObjectURL(rec.blob)); this.audio.loop = true; this.audio.preload = 'auto';
     } else { this.kind = 'synth'; this.name = 'music box loop — original'; }
     this.ui();
     return was;
@@ -720,10 +762,16 @@ async function savePending() {
 /* ----- share ----- */
 function renderShare(b) {
   const canShare = !!(navigator.canShare && navigator.share);
-  b.innerHTML = `<div class="sect"><h3>Send it as a gift</h3><p>Makes <b>one file</b> with every photo, video, caption and the music inside. Send it to anyone — they just double-click it to walk down your lane. They can look, but not change anything.</p>
+  const blobs = [...mems.map(m => m.blob), ...(musicRec ? [musicRec.blob] : [])];
+  const total = blobs.reduce((a, x) => a + x.size, 0), tooBig = blobs.filter(x => x.size >= GH_FILE).length;
+  const mov = mems.filter(m => m.blob.type === 'video/quicktime').length;
+  const warn = t => `<p style="color:#c4220b">${t}</p>`;
+  b.innerHTML = `<div class="sect"><h3>Export as website</h3><p>For sharing by <b>link</b>: a .zip with the page and each photo and video as its own file. Unzip it and publish the folder. Visitors can only look.</p>
+    <span class="kv">${mems.length} memories · ${fmtSize(total)}</span>${tooBig ? warn(`${tooBig} file(s) are 100 MB or more — GitHub will refuse them. Trim or compress them first.`) : ''}${total > GH_SITE ? warn('Over 1 GB in total — too big for GitHub Pages.') : ''}${mov ? warn(`${mov} video(s) are .mov — they may not play on every phone. MP4 is safer.`) : ''}
+    <div class="btns"><button class="btn lime" data-act="site" ${mems.length ? '' : 'disabled'}>↓ Export as Website (.zip)</button></div></div>
+    <div class="sect"><h3>Send it as a gift</h3><p>Makes <b>one file</b> with every photo, video, caption and the music inside. Send it to anyone — they just double-click it to walk down your lane. They can look, but not change anything.</p>
     <span class="kv">${mems.length} memories · about ${fmtSize(estSize())}</span>${estSize() > 150e6 ? '<p style="color:#c4220b">That is a big file — trim a few videos if sending by chat or email.</p>' : ''}
     <div class="btns"><button class="btn primary" data-act="gift" ${mems.length ? '' : 'disabled'}>↓ Download gift (.html)</button>${canShare ? '<button class="btn blue" data-act="gift-share" ' + (mems.length ? '' : 'disabled') + '>Send via…</button>' : ''}</div></div>
-    <div class="sect"><h3>Want a link instead?</h3><p>Drag the gift file onto any free static host (Netlify Drop, Vercel, GitHub Pages…) and you get a web address you can share.</p></div>
     <div class="sect"><h3>Backup &amp; restore</h3><p>Everything is stored in this browser only. Keep a backup so a cleared cache can’t take your memories.</p>
     <div class="btns"><button class="btn" data-act="backup">↓ Backup (.json)</button><button class="btn" data-act="import">↑ Import…</button></div></div>`;
 }
@@ -887,6 +935,7 @@ const A = {
   'music-reset': async () => { musicRec = null; await persist(() => idb.delKey('music')); const was = Player.setSource(null); if (was) Player.play(); const s = $('#sMusic'); if (s) s.textContent = '♪ ' + Player.name; refresh(); toast('Back to the music box loop'); },
   gift: async () => { toast('Packing your memories…'); try { download(await buildGift(), slug() + '.html'); toast('Gift file saved — send it to someone ✦'); } catch (e) { console.error(e); toast('Something went wrong building the file'); } },
   'gift-share': async () => { try { const f = new File([await buildGift()], slug() + '.html', { type: 'text/html' }); if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: meta.title }); else toast('Sharing files is not supported here — use Download'); } catch (e) { if (e.name !== 'AbortError') toast('Could not share — use Download instead'); } },
+  site: async () => { toast('Building your website…'); try { download(await buildSite(), slug() + '-website.zip'); toast('Website saved — unzip it before publishing ✦'); } catch (e) { console.error(e); toast('Could not build the website file'); } },
   backup: async () => { download(new Blob([JSON.stringify(await serialize())], { type: 'application/json' }), slug() + '-backup.json'); toast('Backup saved ✦'); },
   import: () => $('#fileImport').click(),
   'reset-all': async () => {

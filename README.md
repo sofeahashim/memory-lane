@@ -12,6 +12,7 @@ A little memory diary for walking down memory lane. Use it as a personal diary, 
 - **Walk:** play your memories in date order, like a slideshow
 - **Music:** a built-in music box loop, or upload your own song
 - **Rename:** click the title or the line under it
+- **Export as Website:** download a `.zip` (page plus media files) to publish as a view-only link
 - **Share as a gift:** download one `.html` file with everything inside, view-only for whoever opens it
 
 ## How to use
