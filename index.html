@@ -766,12 +766,12 @@ function renderShare(b) {
   const total = blobs.reduce((a, x) => a + x.size, 0), tooBig = blobs.filter(x => x.size >= GH_FILE).length;
   const mov = mems.filter(m => m.blob.type === 'video/quicktime').length;
   const warn = t => `<p style="color:#c4220b">${t}</p>`;
-  b.innerHTML = `<div class="sect"><h3>Export as website</h3><p>For sharing by <b>link</b>: a .zip with the page and each photo and video as its own file. Unzip it and publish the folder. Visitors can only look.</p>
-    <span class="kv">${mems.length} memories · ${fmtSize(total)}</span>${tooBig ? warn(`${tooBig} file(s) are 100 MB or more — GitHub will refuse them. Trim or compress them first.`) : ''}${total > GH_SITE ? warn('Over 1 GB in total — too big for GitHub Pages.') : ''}${mov ? warn(`${mov} video(s) are .mov — they may not play on every phone. MP4 is safer.`) : ''}
-    <div class="btns"><button class="btn lime" data-act="site" ${mems.length ? '' : 'disabled'}>↓ Export as Website (.zip)</button></div></div>
-    <div class="sect"><h3>Send it as a gift</h3><p>Makes <b>one file</b> with every photo, video, caption and the music inside. Send it to anyone — they just double-click it to walk down your lane. They can look, but not change anything.</p>
+  b.innerHTML = `<div class="sect"><h3>Send it as a gift</h3><p>Makes <b>one file</b> with every photo, video, caption and the music inside. Send it to anyone — they just double-click it to walk down your lane. They can look, but not change anything.</p>
     <span class="kv">${mems.length} memories · about ${fmtSize(estSize())}</span>${estSize() > 150e6 ? '<p style="color:#c4220b">That is a big file — trim a few videos if sending by chat or email.</p>' : ''}
     <div class="btns"><button class="btn primary" data-act="gift" ${mems.length ? '' : 'disabled'}>↓ Download gift (.html)</button>${canShare ? '<button class="btn blue" data-act="gift-share" ' + (mems.length ? '' : 'disabled') + '>Send via…</button>' : ''}</div></div>
+    <div class="sect"><h3>Export as website</h3><p>For sharing by <b>link</b>: a .zip with the page and each photo and video as its own file. Unzip it and publish the folder. Visitors can only look.</p>
+    <span class="kv">${mems.length} memories · ${fmtSize(total)}</span>${tooBig ? warn(`${tooBig} file(s) are 100 MB or more — GitHub will refuse them. Trim or compress them first.`) : ''}${total > GH_SITE ? warn('Over 1 GB in total — too big for GitHub Pages.') : ''}${mov ? warn(`${mov} video(s) are .mov — they may not play on every phone. MP4 is safer.`) : ''}
+    <div class="btns"><button class="btn lime" data-act="site" ${mems.length ? '' : 'disabled'}>↓ Export as Website (.zip)</button></div></div>
     <div class="sect"><h3>Backup &amp; restore</h3><p>Everything is stored in this browser only. Keep a backup so a cleared cache can’t take your memories.</p>
     <div class="btns"><button class="btn" data-act="backup">↓ Backup (.json)</button><button class="btn" data-act="import">↑ Import…</button></div></div>`;
 }
