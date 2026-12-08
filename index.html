@@ -265,6 +265,9 @@ body.viewer .owner-only{display:none!important}
   .winfo{border-left:0;border-top:2px solid var(--ink);max-height:48%}
   .walk-win{height:100%}
 }
+@media (pointer:coarse),(max-width:820px){
+  input[type=text],input[type=date],textarea,select{font-size:16px!important}
+}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -378,6 +381,9 @@ let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
 
 /* ============================== storage ============================== */
+/* A stored File can point at a temporary file that iPhones later throw away, so keep the bytes themselves. */
+const pack = async r => { if (!r || !r.blob) return r; const { blob, ...rest } = r; return { ...rest, buf: await blob.arrayBuffer(), mime: blob.type }; };
+const unpack = r => { if (!r || !r.buf) return r; const { buf, mime, ...rest } = r; return { ...rest, blob: new Blob([buf], { type: mime }) }; };
 const idb = {
   db: null,
   open() { return new Promise((res, rej) => { const r = indexedDB.open('memorylane', 1);
@@ -385,12 +391,12 @@ const idb = {
     r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error); }); },
   tx(store, mode, fn) { return new Promise((res, rej) => { const t = this.db.transaction(store, mode); const rq = fn(t.objectStore(store));
     t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); },
-  all() { return this.tx('mems', 'readonly', s => s.getAll()); },
-  put(m) { return this.tx('mems', 'readwrite', s => s.put(m)); },
+  async all() { return ((await this.tx('mems', 'readonly', s => s.getAll())) || []).map(unpack); },
+  async put(m) { const r = await pack(m); return this.tx('mems', 'readwrite', s => s.put(r)); },
   del(id) { return this.tx('mems', 'readwrite', s => s.delete(id)); },
   clear() { return this.tx('mems', 'readwrite', s => s.clear()); },
-  get(k) { return this.tx('kv', 'readonly', s => s.get(k)); },
-  set(k, v) { return this.tx('kv', 'readwrite', s => s.put(v, k)); },
+  async get(k) { return unpack(await this.tx('kv', 'readonly', s => s.get(k))); },
+  async set(k, v) { const r = await pack(v); return this.tx('kv', 'readwrite', s => s.put(r, k)); },
   delKey(k) { return this.tx('kv', 'readwrite', s => s.delete(k)); },
 };
 let canSave = true;
