@@ -172,7 +172,8 @@ button.chip:hover{background:var(--lime)}
 .orb figcaption time{display:block;font:.86rem var(--mono);color:var(--muted);margin-bottom:.15rem}
 
 /* ---------- calendar ---------- */
-.calhead{display:flex;align-items:center;gap:.6rem;margin-bottom:.9rem}
+.calhead{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-bottom:.9rem}
+.calnav{display:flex;gap:.6rem}
 .calhead h2{margin:0;font-weight:800;font-size:1.7rem;letter-spacing:-.03em;flex:1}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:.4rem}
 .cal .dow{font:600 .86rem var(--mono);text-align:center;color:var(--muted);padding-bottom:.2rem}
@@ -191,6 +192,12 @@ button.chip:hover{background:var(--lime)}
 .daybox h3{margin:0 0 .8rem;font:600 .86rem var(--mono)}
 .mini{display:flex;flex-wrap:wrap;gap:.8rem}
 .mini .card{width:7.5rem;margin:0}
+.calmon{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.calmon i{font-style:normal;font-size:.6em}
+.calpick{display:flex;flex-wrap:wrap;gap:.4rem;margin-right:auto}
+.calpick select{width:auto;font:600 1rem var(--mono);padding:.35rem .4rem;border:2px solid var(--ink);background:var(--paper);color:var(--ink)}
+.ph{width:100%;aspect-ratio:4/3;background:var(--ink)}
+.orbimg .ph{height:100%;aspect-ratio:auto}
 .order{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font:600 .86rem var(--mono)}
 .mini .order{margin-top:.6rem}
 .winfo .order{flex-wrap:wrap;justify-content:flex-start}
@@ -428,7 +435,7 @@ const fromDataURL = async d => (await fetch(d)).blob();
 
 async function serialize() {
   const out = { v: 1, meta, mems: [], music: null };
-  for (const m of sorted('asc')) out.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, ord: m.ord, data: await toDataURL(m.blob) });
+  for (const m of sorted('asc')) out.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, ord: m.ord, thumb: m.thumb, data: await toDataURL(m.blob) });
   if (musicRec) out.music = { name: musicRec.name, data: await toDataURL(musicRec.blob) };
   return out;
 }
@@ -436,7 +443,7 @@ async function hydrate(data, files) {
   const list = [];
   if (!VIEWER && !files && (data.mems || []).some(m => m.src)) throw new Error('website export, not a backup');
   const fromZip = x => { const f = files.get(x.src); if (!f) throw new Error('backup is incomplete'); return { blob: f.slice(0, f.size, x.mime) }; };
-  for (const m of data.mems || []) list.push(upgrade({ id: m.id || uid(), type: m.type, ...(files ? fromZip(m) : m.src ? { src: m.src } : { blob: await fromDataURL(m.data) }), date: m.date, title: m.title, caption: m.caption || '', core: !!m.core, created: m.created || Date.now(), ord: m.ord }));
+  for (const m of data.mems || []) list.push(upgrade({ id: m.id || uid(), type: m.type, ...(files ? fromZip(m) : m.src ? { src: m.src } : { blob: await fromDataURL(m.data) }), date: m.date, title: m.title, caption: m.caption || '', core: !!m.core, created: m.created || Date.now(), ord: m.ord, thumb: safeThumb(m.thumb) }));
   const music = data.music ? { name: data.music.name, ...(files ? fromZip(data.music) : data.music.src ? { src: data.music.src } : { blob: await fromDataURL(data.music.data) }) } : null;
   return { meta: { ...DEFAULT_META, ...(data.meta || {}) }, mems: list, music };
 }
@@ -514,7 +521,7 @@ function bundle() {
   sorted('asc').forEach((m, i) => {
     const src = `media/${String(i + 1).padStart(3, '0')}.${extOf(m.blob, m.type === 'video' ? 'mp4' : 'jpg')}`;
     files.push({ name: src, blob: m.blob });
-    data.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, ord: m.ord, mime: m.blob.type, src });
+    data.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, ord: m.ord, thumb: m.thumb, mime: m.blob.type, src });
   });
   if (musicRec) { const src = 'media/music.' + extOf(musicRec.blob, 'mp3'); files.push({ name: src, blob: musicRec.blob }); data.music = { name: musicRec.name, mime: musicRec.blob.type, src }; }
   return { data, files };
@@ -699,11 +706,62 @@ function memList() {
   if (memFilter === 'core') l = l.filter(m => m.core);
   return l;
 }
+/* ----- thumbnails: lists show a small still, so a phone never decodes every full photo and video at once ----- */
+const thumbQ = [];
+let thumbing = false;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+function thumbHTML(m, alt = '') {
+  const src = m.thumb || (m.noThumb && m.type === 'image' ? url(m) : '');
+  if (src) return `<img src="${src}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
+  queueThumb(m);
+  return `<div class="ph" data-th="${esc(m.id)}"></div>`;
+}
+function queueThumb(m) {
+  if (m.thumb || m.noThumb || thumbQ.includes(m)) return;
+  thumbQ.push(m);
+  if (!thumbing) runThumbs();
+}
+async function runThumbs() {
+  thumbing = true;
+  let made = 0;
+  while (thumbQ.length) {
+    await pause(30);   // one at a time, leaving room for scrolling
+    const m = thumbQ.shift();
+    if (!mems.includes(m)) continue;
+    try { m.thumb = await makeThumb(m); made++; await persist(() => idb.set('thumb:' + m.id, m.thumb)); }
+    catch (e) { m.noThumb = true; console.warn('no thumbnail', m.id, e); }
+    $$('[data-th]').filter(el => el.dataset.th === m.id && (m.thumb || m.type === 'image')).forEach(el => { el.outerHTML = thumbHTML(m); });
+  }
+  thumbing = false;
+  if (made && WIN.calendar) refresh();
+}
+async function makeThumb(m) {
+  const draw = (source, w, h) => {
+    if (!w || !h) throw new Error('empty picture');
+    const k = Math.min(1, 440 / Math.max(w, h)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.72);
+  };
+  if (m.type === 'image') { const img = new Image(); img.src = url(m); await img.decode(); return draw(img, img.naturalWidth, img.naturalHeight); }
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto';
+  try {
+    await new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('video took too long')), 8000);
+      v.onloadedmetadata = () => { v.currentTime = Math.min(0.1, v.duration / 2 || 0.1); };
+      v.onseeked = () => { clearTimeout(t); res(); };
+      v.onerror = () => { clearTimeout(t); rej(new Error('video unreadable')); };
+      v.src = url(m); v.load();
+    });
+    return draw(v, v.videoWidth, v.videoHeight);
+  } finally { v.removeAttribute('src'); v.load(); }
+}
+const safeThumb = t => (/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(t || '') ? t : undefined);
 function cardHTML(m, i) {
-  const u = url(m);
   const media = m.type === 'image'
-    ? `<img src="${u}" alt="${esc(m.title || 'a memory')}" loading="lazy">`
-    : `<div class="vid"><video src="${u}#t=0.1" preload="metadata" muted playsinline></video><b class="play">▶ video</b></div>`;
+    ? thumbHTML(m, m.title || 'a memory')
+    : `<div class="vid">${thumbHTML(m)}<b class="play">▶ video</b></div>`;
   return `<article class="card" style="--r:${rot(i)}" data-act="view" data-arg="${m.id}" tabindex="0" role="button" aria-label="Open memory from ${fmtDate(m.date)}">${m.core ? '<i class="star" title="core memory">★</i>' : ''}${media}<div class="cap"><time>${fmtDate(m.date)}</time>${m.title ? `<p>${esc(m.title)}</p>` : ''}</div></article>`;
 }
 function emptyHTML() {
@@ -733,14 +791,30 @@ function renderCore(b) {
   if (!l.length) { b.innerHTML = `<div class="empty"><h3>No core memories yet.</h3><p>${VIEWER ? '' : 'Open any memory and press “★ Core” to pin it here — the ones that shaped you.'}</p><div class="btns"><button class="btn" data-act="open" data-arg="memories">Browse memories</button></div></div>`; return; }
   b.innerHTML = `<p class="mono muted" style="margin:0 0 .6rem;font-size:.86rem">${l.length} core memor${l.length === 1 ? 'y' : 'ies'} · the ones that matter most</p><div class="orbs" data-ctx="core">` +
     l.map((m, i) => {
-      const u = url(m);
-      const media = m.type === 'image' ? `<img src="${u}" alt="">` : `<video src="${u}#t=0.1" preload="metadata" muted playsinline></video>`;
+      const media = thumbHTML(m);
       return `<figure class="orb" style="--c:${COLORS[i % 4]}" data-act="view" data-arg="${m.id}" tabindex="0" role="button"><div class="orbimg">${media}</div><figcaption><time>${fmtDate(m.date)}</time>${m.title ? esc(m.title) : '<span class="muted">untitled moment</span>'}</figcaption></figure>`;
     }).join('') + '</div>';
 }
 
 const now = new Date();
 let cal = { y: now.getFullYear(), m: now.getMonth(), sel: null };
+let calPick = false, calHold = 0;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function calHead(title) {
+  const nav = `<div class="calnav"><button class="btn sm" data-act="cal-prev" aria-label="Previous month">←</button><button class="btn sm" data-act="cal-today">today</button><button class="btn sm" data-act="cal-next" aria-label="Next month">→</button></div>`;
+  if (!calPick) return `<h2><button class="calmon" data-act="cal-pick" aria-label="${title}. Choose month and year">${title.toLowerCase()} <i>▾</i></button></h2>${nav}`;
+  const now = new Date().getFullYear(), used = mems.map(m => +m.date.slice(0, 4));
+  const from = Math.min(now - 30, cal.y, ...used), to = Math.max(now + 5, cal.y, ...used);
+  const has = k => mems.some(m => m.date.startsWith(k)) ? ' •' : '';   // a dot marks where memories are
+  const months = MONTHS.map((n, i) => `<option value="${i}" ${i === cal.m ? 'selected' : ''}>${n}${has(`${cal.y}-${pad(i + 1)}`)}</option>`).join('');
+  let years = '';
+  for (let y = to; y >= from; y--) years += `<option value="${y}" ${y === cal.y ? 'selected' : ''}>${y}${has(y + '-')}</option>`;
+  return `<div class="calpick"><select id="calM" aria-label="Month">${months}</select><select id="calY" aria-label="Year">${years}</select></div><button class="btn sm primary" data-act="cal-pick">done</button>${nav}`;
+}
+/* pressing and holding the month opens the picker too */
+document.addEventListener('pointerdown', e => { if (e.target.closest('.calmon')) calHold = setTimeout(() => { calPick = true; refresh(); }, 450); });
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => clearTimeout(calHold)));
+document.addEventListener('contextmenu', e => { if (e.target.closest('.calmon')) e.preventDefault(); });
 function renderCalendar(b) {
   const first = new Date(cal.y, cal.m, 1), days = new Date(cal.y, cal.m + 1, 0).getDate(), lead = first.getDay();
   const map = {}; sorted('asc').forEach(m => (map[m.date] ||= []).push(m));
@@ -749,9 +823,10 @@ function renderCalendar(b) {
   for (let i = 0; i < lead; i++) cells += '<div class="cell blank"></div>';
   for (let d = 1; d <= days; d++) {
     const k = `${cal.y}-${pad(cal.m + 1)}-${pad(d)}`, l = map[k] || [];
-    const img = l.find(m => m.type === 'image');
+    const img = l.find(m => m.type === 'image') || l[0];
+    if (img && !img.thumb) queueThumb(img);
     const cls = ['cell', l.length ? 'has' : '', k === today ? 'today' : '', k === cal.sel ? 'sel' : ''].join(' ');
-    cells += `<button class="${cls}" style="--c:${COLORS[(d + cal.m) % 3]}" data-act="cal-day" data-arg="${k}" aria-label="${fmtDate(k)}${l.length ? ', ' + l.length + ' memories' : ''}"><span class="n">${d}</span>${img ? `<img src="${url(img)}" alt="">` : ''}${l.length > 1 ? `<span class="ct">×${l.length}</span>` : ''}${l.some(m => m.core) ? '<span class="st">★</span>' : ''}</button>`;
+    cells += `<button class="${cls}" style="--c:${COLORS[(d + cal.m) % 3]}" data-act="cal-day" data-arg="${k}" aria-label="${fmtDate(k)}${l.length ? ', ' + l.length + ' memories' : ''}"><span class="n">${d}</span>${img && img.thumb ? `<img src="${img.thumb}" alt="">` : ''}${l.length > 1 ? `<span class="ct">×${l.length}</span>` : ''}${l.some(m => m.core) ? '<span class="st">★</span>' : ''}</button>`;
   }
   const mon = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   let box = '';
@@ -761,7 +836,7 @@ function renderCalendar(b) {
       (l.length ? `<div class="mini" data-ctx="cal:${cal.sel}">${l.map((m, i) => `<div class="slot">${cardHTML(m, i)}${l.length > 1 ? `<div class="order owner-only"><button class="btn sm" data-act="day-earlier" data-arg="${m.id}" aria-label="Move earlier" ${i ? '' : 'disabled'}>←</button><span>${i + 1}</span><button class="btn sm" data-act="day-later" data-arg="${m.id}" aria-label="Move later" ${i < l.length - 1 ? '' : 'disabled'}>→</button></div>` : ''}</div>`).join('')}</div>${l.length > 1 ? '<p class="muted owner-only" style="margin:.7rem 0 0;font-size:.92rem">Use the arrows to choose which comes first.</p>' : ''}` : `<p class="muted" style="margin:0 0 .8rem;font-size:.92rem">Nothing saved on this day.</p>`) +
       `<div class="owner-only" style="margin-top:.9rem"><button class="btn sm" data-act="add-here" data-arg="${cal.sel}">+ add a memory on this day</button></div></div>`;
   }
-  b.innerHTML = `<div class="calhead"><h2>${mon.toLowerCase()}</h2><button class="btn sm" data-act="cal-prev" aria-label="Previous month">←</button><button class="btn sm" data-act="cal-today">today</button><button class="btn sm" data-act="cal-next" aria-label="Next month">→</button></div><div class="cal">${cells}</div>${box}`;
+  b.innerHTML = `<div class="calhead">${calHead(mon)}</div><div class="cal">${cells}</div>${box}`;
 }
 
 /* ----- add ----- */
@@ -988,6 +1063,7 @@ const A = {
   'cal-prev': () => { cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } refresh(); },
   'cal-next': () => { cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; } refresh(); },
   'cal-today': () => { const t = new Date(); cal = { y: t.getFullYear(), m: t.getMonth(), sel: dateKey(t) }; refresh(); },
+  'cal-pick': () => { clearTimeout(calHold); calPick = !calPick; refresh(); },
   'cal-day': arg => { cal.sel = cal.sel === arg ? null : arg; refresh(); },
   'add-here': arg => { addDate = arg; pending.forEach(() => {}); openWin('add'); $('#fileMedia').click(); $('#fileMedia').dataset.date = arg; },
   pick: () => $('#fileMedia').click(),
@@ -1005,7 +1081,7 @@ const A = {
   import: () => $('#fileImport').click(),
   'reset-all': async () => {
     if (!confirm('Erase ALL memories from this browser? This cannot be undone.')) return;
-    mems = []; urls.clear(); musicRec = null; await persist(async () => { await idb.clear(); await idb.delKey('music'); });
+    const gone = mems.map(m => m.id); mems = []; urls.clear(); musicRec = null; await persist(async () => { for (const id of gone) await idb.delKey('thumb:' + id); await idb.clear(); await idb.delKey('music'); });
     Player.setSource(null); refresh(); toast('All cleared');
   },
   'day-earlier': async arg => { await moveInDay(arg, -1); refresh(); },
@@ -1021,7 +1097,7 @@ const A = {
   'walk-save': async () => { const m = byId(W.ids[W.i]); const nd = $('#eDate').value || m.date; if (nd !== m.date) { m.date = nd; m.ord = Date.now(); } m.title = $('#eTitle').value.trim(); m.caption = $('#eCap').value.trim(); await persist(() => idb.put(m)); W.edit = false; renderWalk(); refresh(); },
   'walk-del': async () => {
     if (!confirm('Delete this memory for good?')) return;
-    const id = W.ids[W.i]; mems = mems.filter(m => m.id !== id); urls.delete(id); await persist(() => idb.del(id));
+    const id = W.ids[W.i]; mems = mems.filter(m => m.id !== id); urls.delete(id); await persist(async () => { await idb.del(id); await idb.delKey('thumb:' + id); });
     W.ids.splice(W.i, 1); refresh(); if (!W.ids.length) closeWalk(); else { W.i = Math.min(W.i, W.ids.length - 1); renderWalk(); }
   },
 };
@@ -1061,6 +1137,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset && t.dataset.pi !== undefined && t.type === 'checkbox') { const p = pending[+t.dataset.pi]; if (p) p.core = t.checked; }
+  if (t.id === 'calM' || t.id === 'calY') { if (t.id === 'calM') cal.m = +t.value; else cal.y = +t.value; cal.sel = null; refresh(); }
   if (t.id === 'sOcc') {
     meta.occasion = t.value; const o = OCC[t.value];
     if (t.value !== 'custom') { meta.title = o.title; meta.tagline = o.tag; $('#sTitle').value = meta.title; $('#sTag').value = meta.tagline; }
@@ -1141,6 +1218,7 @@ function tickClock() { const d = new Date(); $('#clock').textContent = d.toLocal
         await idb.open();
         mems = ((await idb.all()) || []).map(upgrade);
         musicRec = (await idb.get('music')) || null;
+        for (const m of mems) if (!m.thumb) m.thumb = await idb.get('thumb:' + m.id);
       } catch (e) { canSave = false; console.warn('storage unavailable', e); }
     }
   } catch (e) { console.error(e); toast('Could not load the memories'); }
