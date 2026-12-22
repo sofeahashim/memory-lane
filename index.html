@@ -191,6 +191,10 @@ button.chip:hover{background:var(--lime)}
 .daybox h3{margin:0 0 .8rem;font:600 .86rem var(--mono)}
 .mini{display:flex;flex-wrap:wrap;gap:.8rem}
 .mini .card{width:7.5rem;margin:0}
+.order{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font:600 .86rem var(--mono)}
+.mini .order{margin-top:.6rem}
+.winfo .order{flex-wrap:wrap;justify-content:flex-start}
+.winfo .order span{width:100%}
 
 /* ---------- forms ---------- */
 .field{display:grid;gap:.3rem;margin-bottom:1rem}
@@ -373,7 +377,16 @@ const url = m => { if (m.src) return m.src; if (!urls.has(m.id)) urls.set(m.id, 
 const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fmtDate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const fmtMonth = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toLowerCase(); };
-const sorted = (dir = 'asc') => [...mems].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.created - b.created) * (dir === 'asc' ? 1 : -1));
+const ordOf = m => m.ord ?? m.created;
+const sorted = (dir = 'asc') => [...mems].sort((a, b) => a.date === b.date ? ordOf(a) - ordOf(b) || a.created - b.created : (a.date < b.date ? -1 : 1) * (dir === 'asc' ? 1 : -1));
+const sameDay = m => sorted('asc').filter(x => x.date === m.date);
+async function moveInDay(id, step) {
+  const m = byId(id), day = sameDay(m), from = day.indexOf(m), to = from + step;
+  if (to < 0 || to >= day.length) return;
+  [day[from], day[to]] = [day[to], day[from]];
+  const changed = day.filter((x, i) => x.ord !== i && ((x.ord = i), true));
+  for (const x of changed) await persist(() => idb.put(x));
+}
 const byId = id => mems.find(m => m.id === id);
 const upgrade = m => (m.title === undefined ? { ...m, title: m.caption || '', caption: '' } : m);
 
@@ -409,14 +422,14 @@ const fromDataURL = async d => (await fetch(d)).blob();
 
 async function serialize() {
   const out = { v: 1, meta, mems: [], music: null };
-  for (const m of sorted('asc')) out.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, data: await toDataURL(m.blob) });
+  for (const m of sorted('asc')) out.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, ord: m.ord, data: await toDataURL(m.blob) });
   if (musicRec) out.music = { name: musicRec.name, data: await toDataURL(musicRec.blob) };
   return out;
 }
 async function hydrate(data) {
   const list = [];
   if (!VIEWER && (data.mems || []).some(m => m.src)) throw new Error('website export, not a backup');
-  for (const m of data.mems || []) list.push(upgrade({ id: m.id || uid(), type: m.type, ...(m.src ? { src: m.src } : { blob: await fromDataURL(m.data) }), date: m.date, title: m.title, caption: m.caption || '', core: !!m.core, created: m.created || Date.now() }));
+  for (const m of data.mems || []) list.push(upgrade({ id: m.id || uid(), type: m.type, ...(m.src ? { src: m.src } : { blob: await fromDataURL(m.data) }), date: m.date, title: m.title, caption: m.caption || '', core: !!m.core, created: m.created || Date.now(), ord: m.ord }));
   const music = data.music ? { name: data.music.name, ...(data.music.src ? { src: data.music.src } : { blob: await fromDataURL(data.music.data) }) } : null;
   return { meta: { ...DEFAULT_META, ...(data.meta || {}) }, mems: list, music };
 }
@@ -469,7 +482,7 @@ async function buildSite() {
   sorted('asc').forEach((m, i) => {
     const src = `media/${String(i + 1).padStart(3, '0')}.${extOf(m.blob, m.type === 'video' ? 'mp4' : 'jpg')}`;
     files.push({ name: src, blob: m.blob });
-    data.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, src });
+    data.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, ord: m.ord, src });
   });
   if (musicRec) { const src = 'media/music.' + extOf(musicRec.blob, 'mp3'); files.push({ name: src, blob: musicRec.blob }); data.music = { name: musicRec.name, src }; }
   files.unshift({ name: 'index.html', blob: new Blob([pageWith(data)], { type: 'text/html' }) });
@@ -714,7 +727,7 @@ function renderCalendar(b) {
   if (cal.sel) {
     const l = map[cal.sel] || [];
     box = `<div class="daybox"><h3>${new Date(cal.sel + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${l.length} memor${l.length === 1 ? 'y' : 'ies'}</h3>` +
-      (l.length ? `<div class="mini" data-ctx="cal:${cal.sel}">${l.map((m, i) => cardHTML(m, i)).join('')}</div>` : `<p class="muted" style="margin:0 0 .8rem;font-size:.92rem">Nothing saved on this day.</p>`) +
+      (l.length ? `<div class="mini" data-ctx="cal:${cal.sel}">${l.map((m, i) => `<div class="slot">${cardHTML(m, i)}${l.length > 1 ? `<div class="order owner-only"><button class="btn sm" data-act="day-earlier" data-arg="${m.id}" aria-label="Move earlier" ${i ? '' : 'disabled'}>←</button><span>${i + 1}</span><button class="btn sm" data-act="day-later" data-arg="${m.id}" aria-label="Move later" ${i < l.length - 1 ? '' : 'disabled'}>→</button></div>` : ''}</div>`).join('')}</div>${l.length > 1 ? '<p class="muted owner-only" style="margin:.7rem 0 0;font-size:.92rem">Use the arrows to choose which comes first.</p>' : ''}` : `<p class="muted" style="margin:0 0 .8rem;font-size:.92rem">Nothing saved on this day.</p>`) +
       `<div class="owner-only" style="margin-top:.9rem"><button class="btn sm" data-act="add-here" data-arg="${cal.sel}">+ add a memory on this day</button></div></div>`;
   }
   b.innerHTML = `<div class="calhead"><h2>${mon.toLowerCase()}</h2><button class="btn sm" data-act="cal-prev" aria-label="Previous month">←</button><button class="btn sm" data-act="cal-today">today</button><button class="btn sm" data-act="cal-next" aria-label="Next month">→</button></div><div class="cal">${cells}</div>${box}`;
@@ -859,6 +872,20 @@ function walkGo(d) {
   if (ni >= W.ids.length) { if (W.auto) { W.auto = false; toast('the end of the lane ✦'); renderWalk(); } return; }
   W.i = ni; W.edit = false; renderWalk();
 }
+function orderHTML(m) {
+  const day = sameDay(m), i = day.indexOf(m);
+  if (day.length < 2) return '';
+  return `<div class="order owner-only"><span>${i + 1} of ${day.length} on this day</span><button class="btn sm" data-act="walk-earlier" ${i ? '' : 'disabled'}>← earlier</button><button class="btn sm" data-act="walk-later" ${i < day.length - 1 ? '' : 'disabled'}>later →</button></div>`;
+}
+async function walkMove(step) {
+  const id = W.ids[W.i], date = byId(id).date;
+  W.auto = false;
+  await moveInDay(id, step);
+  const next = sorted('asc').filter(x => x.date === date && W.ids.includes(x.id)).map(x => x.id);
+  W.ids = W.ids.map(x => byId(x).date === date ? next.shift() : x);
+  W.i = W.ids.indexOf(id);
+  renderWalk(); refresh();
+}
 function renderWalk() {
   clearTimeout(W.timer); cancelAnimationFrame(W.raf);
   const m = byId(W.ids[W.i]); if (!m) { closeWalk(); return; }
@@ -883,6 +910,7 @@ function renderWalk() {
       ${m.caption ? `<p class="note">${esc(m.caption)}</p>` : ''}
       ${m.title || m.caption ? '' : '<div class="text none">no words — just the moment.</div>'}
       <div class="acts owner-only"><button class="btn sm ${m.core ? 'lime' : ''}" data-act="walk-core">${m.core ? '★ Core' : '☆ Make core'}</button><button class="btn sm" data-act="walk-edit">✎ Edit</button><button class="btn sm danger" data-act="walk-del">Delete</button></div>
+      ${orderHTML(m)}
       <div class="nav"><div class="dots">${W.ids.length <= 40 ? W.ids.map((_, k) => `<i class="${k === W.i ? 'on' : ''}"></i>`).join('') : ''}</div>
       ${W.auto ? '<div class="autobar"><i id="autoFill"></i></div>' : ''}
       <div class="acts"><button class="btn sm" data-act="walk-prev" ${W.i === 0 ? 'disabled' : ''}>◁ prev</button><button class="btn sm" data-act="walk-auto">${W.auto ? '❚❚ pause' : '▶ auto-walk'}</button><button class="btn sm" data-act="walk-next" ${W.i === W.ids.length - 1 ? 'disabled' : ''}>next ▷</button></div></div>`;
@@ -949,13 +977,17 @@ const A = {
     mems = []; urls.clear(); musicRec = null; await persist(async () => { await idb.clear(); await idb.delKey('music'); });
     Player.setSource(null); refresh(); toast('All cleared');
   },
+  'day-earlier': async arg => { await moveInDay(arg, -1); refresh(); },
+  'day-later': async arg => { await moveInDay(arg, 1); refresh(); },
+  'walk-earlier': () => walkMove(-1),
+  'walk-later': () => walkMove(1),
   'walk-close': () => closeWalk(),
   'walk-prev': () => walkGo(-1),
   'walk-next': () => walkGo(1),
   'walk-auto': () => { W.auto = !W.auto; renderWalk(); },
   'walk-core': async () => { const m = byId(W.ids[W.i]); m.core = !m.core; await persist(() => idb.put(m)); renderWalk(); refresh(); },
   'walk-edit': () => { W.edit = !W.edit; W.auto = false; renderWalk(); },
-  'walk-save': async () => { const m = byId(W.ids[W.i]); m.date = $('#eDate').value || m.date; m.title = $('#eTitle').value.trim(); m.caption = $('#eCap').value.trim(); await persist(() => idb.put(m)); W.edit = false; renderWalk(); refresh(); },
+  'walk-save': async () => { const m = byId(W.ids[W.i]); const nd = $('#eDate').value || m.date; if (nd !== m.date) { m.date = nd; m.ord = Date.now(); } m.title = $('#eTitle').value.trim(); m.caption = $('#eCap').value.trim(); await persist(() => idb.put(m)); W.edit = false; renderWalk(); refresh(); },
   'walk-del': async () => {
     if (!confirm('Delete this memory for good?')) return;
     const id = W.ids[W.i]; mems = mems.filter(m => m.id !== id); urls.delete(id); await persist(() => idb.del(id));

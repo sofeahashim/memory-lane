@@ -7,7 +7,7 @@ A little memory diary for walking down memory lane. Use it as a personal diary, 
 ## Features
 
 - **Memories:** add photos and videos, with a date, an optional title and an optional caption (the caption shows when you open a memory)
-- **Calendar:** see which days hold memories
+- **Calendar:** see which days hold memories, and choose which comes first when a day has more than one
 - **Core memories:** pin the ones that matter most
 - **Walk:** play your memories in date order, like a slideshow
 - **Music:** a built-in music box loop, or upload your own song
