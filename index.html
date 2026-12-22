@@ -395,7 +395,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 /* ============================== storage ============================== */
 /* A stored File can point at a temporary file that iPhones later throw away, so keep the bytes themselves. */
-const pack = async r => { if (!r || !r.blob) return r; const { blob, ...rest } = r; return { ...rest, buf: await blob.arrayBuffer(), mime: blob.type }; };
+const pack = async r => { if (!r || !r.blob || r.blob.size > 1e8) return r; const { blob, ...rest } = r; return { ...rest, buf: await blob.arrayBuffer(), mime: blob.type }; };
 const unpack = r => { if (!r || !r.buf) return r; const { buf, mime, ...rest } = r; return { ...rest, blob: new Blob([buf], { type: mime }) }; };
 const idb = {
   db: null,
@@ -404,7 +404,13 @@ const idb = {
     r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error); }); },
   tx(store, mode, fn) { return new Promise((res, rej) => { const t = this.db.transaction(store, mode); const rq = fn(t.objectStore(store));
     t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); },
-  async all() { return ((await this.tx('mems', 'readonly', s => s.getAll())) || []).map(unpack); },
+  async all() {
+    const out = [];
+    for (const k of (await this.tx('mems', 'readonly', s => s.getAllKeys())) || []) {
+      try { out.push(unpack(await this.tx('mems', 'readonly', s => s.get(k)))); } catch (e) { console.warn('could not read a memory', k, e); }
+    }
+    return out;
+  },
   async put(m) { const r = await pack(m); return this.tx('mems', 'readwrite', s => s.put(r)); },
   del(id) { return this.tx('mems', 'readwrite', s => s.delete(id)); },
   clear() { return this.tx('mems', 'readwrite', s => s.clear()); },
@@ -836,7 +842,7 @@ function applyMeta() {
   const o = OCC[meta.occasion] || OCC.custom, t = $('#title'), g = $('#tag');
   if (document.activeElement !== t) t.textContent = meta.title;
   if (document.activeElement !== g) g.textContent = meta.tagline;
-  $('#brandName').textContent = meta.title; $('#splashTitle').textContent = meta.title; document.title = meta.title;
+  $('#brandName').textContent = meta.title; if ($('#splashTitle')) $('#splashTitle').textContent = meta.title; document.title = meta.title;
   $('#eyebrow').textContent = o.eyebrow; document.body.dataset.occ = meta.occasion;
 }
 function makeEditable(el, key, max, fallback) {
