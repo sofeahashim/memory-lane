@@ -34,4 +34,4 @@ It is a single `index.html` with no build step. Open it in a browser.
 
 ## Design
 
-Fonts are Bricolage Grotesque and IBM Plex Mono, in a retro desktop style inspired by [aimanos.vercel.app](https://aimanos.vercel.app/).
+Fonts are Bricolage Grotesque and IBM Plex Mono, in a retro desktop style.
