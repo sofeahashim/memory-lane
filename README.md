@@ -24,7 +24,7 @@ A little memory diary for walking down memory lane. Use it as a personal diary, 
 
 ## Privacy and storage
 
-Memories are saved only in the browser you add them with. Nothing is uploaded to this repository, and memories do not sync between devices. Clearing browser data deletes them, so keep a backup (**Share → Backup**).
+Memories are saved only in the browser you add them with. Nothing is uploaded to this repository, and memories do not sync between devices. Clearing browser data deletes them, so keep a backup (**Share → Backup**). The backup is a `.zip` with your photos and videos as separate files; import it as it is, without unzipping. Older `.json` backups still import.
 
 Do not commit a gift or backup file here: your photos are inside it.
 

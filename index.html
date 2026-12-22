@@ -340,7 +340,7 @@ body.viewer .owner-only{display:none!important}
 <div id="toast" role="status"></div>
 <input type="file" id="fileMedia" accept="image/*,video/*" multiple hidden>
 <input type="file" id="fileMusic" accept="audio/*,audio/mpeg,.mp3,.m4a,.aac,.wav,.ogg" hidden>
-<input type="file" id="fileImport" accept=".json,.html,application/json,text/html" hidden>
+<input type="file" id="fileImport" accept=".zip,.json,.html,application/zip,application/json,text/html" hidden>
 
 <script>
 'use strict';
@@ -395,7 +395,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 /* ============================== storage ============================== */
 /* A stored File can point at a temporary file that iPhones later throw away, so keep the bytes themselves. */
-const pack = async r => { if (!r || !r.blob || r.blob.size > 1e8) return r; const { blob, ...rest } = r; return { ...rest, buf: await blob.arrayBuffer(), mime: blob.type }; };
+const pack = async r => { if (!r || !r.blob) return r; const { blob, ...rest } = r; if (blob.size > 1e8) return { ...rest, blob: new Blob([await blob.arrayBuffer()], { type: blob.type }) }; return { ...rest, buf: await blob.arrayBuffer(), mime: blob.type }; };
 const unpack = r => { if (!r || !r.buf) return r; const { buf, mime, ...rest } = r; return { ...rest, blob: new Blob([buf], { type: mime }) }; };
 const idb = {
   db: null,
@@ -432,16 +432,17 @@ async function serialize() {
   if (musicRec) out.music = { name: musicRec.name, data: await toDataURL(musicRec.blob) };
   return out;
 }
-async function hydrate(data) {
+async function hydrate(data, files) {
   const list = [];
-  if (!VIEWER && (data.mems || []).some(m => m.src)) throw new Error('website export, not a backup');
-  for (const m of data.mems || []) list.push(upgrade({ id: m.id || uid(), type: m.type, ...(m.src ? { src: m.src } : { blob: await fromDataURL(m.data) }), date: m.date, title: m.title, caption: m.caption || '', core: !!m.core, created: m.created || Date.now(), ord: m.ord }));
-  const music = data.music ? { name: data.music.name, ...(data.music.src ? { src: data.music.src } : { blob: await fromDataURL(data.music.data) }) } : null;
+  if (!VIEWER && !files && (data.mems || []).some(m => m.src)) throw new Error('website export, not a backup');
+  const fromZip = x => { const f = files.get(x.src); if (!f) throw new Error('backup is incomplete'); return { blob: f.slice(0, f.size, x.mime) }; };
+  for (const m of data.mems || []) list.push(upgrade({ id: m.id || uid(), type: m.type, ...(files ? fromZip(m) : m.src ? { src: m.src } : { blob: await fromDataURL(m.data) }), date: m.date, title: m.title, caption: m.caption || '', core: !!m.core, created: m.created || Date.now(), ord: m.ord }));
+  const music = data.music ? { name: data.music.name, ...(files ? fromZip(data.music) : data.music.src ? { src: data.music.src } : { blob: await fromDataURL(data.music.data) }) } : null;
   return { meta: { ...DEFAULT_META, ...(data.meta || {}) }, mems: list, music };
 }
 const estSize = () => (mems.reduce((a, m) => a + m.blob.size, 0) + (musicRec ? musicRec.blob.size : 0)) * 1.37;
 const fmtSize = b => b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
-function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 600000); }
 const slug = () => (meta.title || 'memory-lane').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'memory-lane';
 
 async function buildGift() {
@@ -483,16 +484,40 @@ async function makeZip(files) {
   if (offset + dirSize > 0xFFFFFFFF) throw new Error('over 4 GB');
   return new Blob([...parts, ...dir, rec([[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, dirSize], [4, offset], [2, 0]])], { type: 'application/zip' });
 }
+/* ----- backup: the same zip layout, with backup.json instead of a page. Never builds one giant string. ----- */
+async function readZip(file) {
+  const files = new Map();
+  let at = 0;
+  while (at + 30 <= file.size) {
+    const h = new DataView(await file.slice(at, at + 30).arrayBuffer());
+    if (h.getUint32(0, true) !== 0x04034b50) break;
+    if (h.getUint16(8, true) !== 0 || h.getUint16(6, true) & 8) throw new Error('re-zipped');
+    const size = h.getUint32(18, true), len = h.getUint16(26, true), start = at + 30 + len + h.getUint16(28, true);
+    if (start + size > file.size) throw new Error('backup is incomplete');
+    files.set(await file.slice(at + 30, at + 30 + len).text(), file.slice(start, start + size));
+    at = start + size;
+  }
+  return files;
+}
+async function buildBackup() {
+  const { data, files } = bundle();
+  files.unshift({ name: 'backup.json', blob: new Blob([JSON.stringify(data)], { type: 'application/json' }) });
+  return makeZip(files);
+}
 async function buildSite() {
+  const { data, files } = bundle();
+  files.unshift({ name: 'index.html', blob: new Blob([pageWith(data)], { type: 'text/html' }) });
+  return makeZip(files);
+}
+function bundle() {
   const data = { v: 1, meta, mems: [], music: null }, files = [];
   sorted('asc').forEach((m, i) => {
     const src = `media/${String(i + 1).padStart(3, '0')}.${extOf(m.blob, m.type === 'video' ? 'mp4' : 'jpg')}`;
     files.push({ name: src, blob: m.blob });
-    data.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, ord: m.ord, src });
+    data.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, ord: m.ord, mime: m.blob.type, src });
   });
-  if (musicRec) { const src = 'media/music.' + extOf(musicRec.blob, 'mp3'); files.push({ name: src, blob: musicRec.blob }); data.music = { name: musicRec.name, src }; }
-  files.unshift({ name: 'index.html', blob: new Blob([pageWith(data)], { type: 'text/html' }) });
-  return makeZip(files);
+  if (musicRec) { const src = 'media/music.' + extOf(musicRec.blob, 'mp3'); files.push({ name: src, blob: musicRec.blob }); data.music = { name: musicRec.name, mime: musicRec.blob.type, src }; }
+  return { data, files };
 }
 
 /* ============================== music ============================== */
@@ -798,7 +823,7 @@ function renderShare(b) {
     <span class="kv">${mems.length} memories · ${fmtSize(total)}</span>${tooBig ? warn(`${tooBig} file(s) are 100 MB or more — GitHub will refuse them. Trim or compress them first.`) : ''}${total > GH_SITE ? warn('Over 1 GB in total — too big for GitHub Pages.') : ''}${mov ? warn(`${mov} video(s) are .mov — they may not play on every phone. MP4 is safer.`) : ''}
     <div class="btns"><button class="btn lime" data-act="site" ${mems.length ? '' : 'disabled'}>↓ Export as Website (.zip)</button></div></div>
     <div class="sect"><h3>Backup &amp; restore</h3><p>Everything is stored in this browser only. Keep a backup so a cleared cache can’t take your memories.</p>
-    <div class="btns"><button class="btn" data-act="backup">↓ Backup (.json)</button><button class="btn" data-act="import">↑ Import…</button></div></div>`;
+    <div class="btns"><button class="btn" data-act="backup">↓ Backup (.zip)</button><button class="btn" data-act="import">↑ Import…</button></div></div>`;
 }
 
 /* ----- settings ----- */
@@ -976,7 +1001,7 @@ const A = {
   gift: async () => { toast('Packing your memories…'); try { download(await buildGift(), slug() + '.html'); toast('Gift file saved — send it to someone ✦'); } catch (e) { console.error(e); toast('Something went wrong building the file'); } },
   'gift-share': async () => { try { const f = new File([await buildGift()], slug() + '.html', { type: 'text/html' }); if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: meta.title }); else toast('Sharing files is not supported here — use Download'); } catch (e) { if (e.name !== 'AbortError') toast('Could not share — use Download instead'); } },
   site: async () => { toast('Building your website…'); try { download(await buildSite(), slug() + '-website.zip'); toast('Website saved — unzip it before publishing ✦'); } catch (e) { console.error(e); toast('Could not build the website file'); } },
-  backup: async () => { download(new Blob([JSON.stringify(await serialize())], { type: 'application/json' }), slug() + '-backup.json'); toast('Backup saved ✦'); },
+  backup: async () => { toast('Packing your backup… big ones take a while'); try { download(await buildBackup(), slug() + '-backup.zip'); toast('Backup saved ✦'); } catch (e) { console.error(e); toast('Could not build the backup'); } },
   import: () => $('#fileImport').click(),
   'reset-all': async () => {
     if (!confirm('Erase ALL memories from this browser? This cannot be undone.')) return;
@@ -1053,16 +1078,24 @@ $('#fileMusic').addEventListener('change', async e => {
 $('#fileImport').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    let text = await f.text();
-    if (/^\s*</.test(text)) { const m = text.match(/<script id="memory-data" type="application\/json">([\s\S]*?)<\/script>/); if (!m) throw new Error('no data'); text = m[1]; }
-    const data = await hydrate(JSON.parse(text));
+    toast('Reading your backup…');
+    let data;
+    if (await f.slice(0, 2).text() === 'PK') {
+      const files = await readZip(f);
+      data = await hydrate(JSON.parse(await files.get('backup.json').text()), files);
+    } else {
+      let text = await f.text();
+      if (/^\s*</.test(text)) { const m = text.match(/<script id="memory-data" type="application\/json">([\s\S]*?)<\/script>/); if (!m) throw new Error('no data'); text = m[1]; }
+      data = await hydrate(JSON.parse(text));
+    }
     if (!confirm(`Import ${data.mems.length} memories? Existing ones are kept.${data.meta.title ? `\nThe title becomes “${data.meta.title}”.` : ''}`)) return;
     const have = new Set(mems.map(m => m.id));
-    for (const m of data.mems) if (!have.has(m.id)) { mems.push(m); await persist(() => idb.put(m)); }
+    let failed = 0;
+    for (const m of data.mems) if (!have.has(m.id)) { mems.push(m); if (canSave) try { await idb.put(m); } catch (e) { console.warn(e); failed++; } }
     meta = data.meta; saveMeta(); applyMeta();
     if (data.music) { musicRec = data.music; await persist(() => idb.set('music', musicRec)); Player.setSource(musicRec); }
-    refresh(); toast('Imported ✦');
-  } catch (err) { console.warn(err); toast('That file doesn’t look like a memory lane backup'); }
+    refresh(); toast(failed ? `${failed} could not be saved — this device may be out of space` : 'Imported ✦');
+  } catch (err) { console.warn(err); toast({ 're-zipped': 'Use the original backup .zip, not a re-zipped copy', 'backup is incomplete': 'This backup is incomplete — download it again' }[err.message] || 'That file doesn’t look like a memory lane backup'); }
 });
 
 /* drag & drop onto the desk */
