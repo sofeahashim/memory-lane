@@ -1031,7 +1031,7 @@ function renderWalk() {
       ${m.title || m.caption ? '' : '<div class="text none">no words — just the moment.</div>'}
       <div class="acts owner-only"><button class="btn sm ${m.core ? 'lime' : ''}" data-act="walk-core">${m.core ? '★ Core' : '☆ Make core'}</button><button class="btn sm" data-act="walk-edit">✎ Edit</button><button class="btn sm danger" data-act="walk-del">Delete</button></div>
       ${orderHTML(m)}
-      <div class="nav"><div class="dots">${W.ids.length <= 40 ? W.ids.map((_, k) => `<i class="${k === W.i ? 'on' : ''}"></i>`).join('') : ''}</div>
+      <div class="nav"><div class="dots">${W.ids.length <= 10 ? W.ids.map((_, k) => `<i class="${k === W.i ? 'on' : ''}"></i>`).join('') : ''}</div>
       ${W.auto ? '<div class="autobar"><i id="autoFill"></i></div>' : ''}
       <div class="acts"><button class="btn sm" data-act="walk-prev" ${W.i === 0 ? 'disabled' : ''}>◁ prev</button><button class="btn sm" data-act="walk-auto">${W.auto ? '❚❚ pause' : '▶ auto-walk'}</button><button class="btn sm" data-act="walk-next" ${W.i === W.ids.length - 1 ? 'disabled' : ''}>next ▷</button></div></div>`;
     if (W.auto && m.type === 'image') {
