@@ -242,7 +242,23 @@ textarea{resize:vertical;min-height:4.2rem}
 .drop b{display:block;font-size:1.25rem;font-weight:800;letter-spacing:-.02em}
 .drop span{font:.86rem var(--mono);color:var(--muted)}
 .pend{display:grid;grid-template-columns:4.4rem 1fr auto;gap:.8rem;align-items:start;border:2px solid var(--ink);padding:.6rem;margin-bottom:.8rem;background:#fff;box-shadow:3px 3px 0 var(--ink)}
-.pend .th{width:4.4rem;height:4.4rem;border:2px solid var(--ink);object-fit:cover;background:var(--ink)}
+.pend .th{width:4.4rem;height:4.4rem;border:2px solid var(--ink);object-fit:contain;background:var(--ink)}
+.pend .media{position:relative;align-self:start;height:4.4rem}
+.pend .media .btn{position:absolute;right:-.3rem;bottom:-.4rem;padding:.1rem .35rem;font-size:.75rem}
+#cropper{position:fixed;inset:0;background:rgba(29,29,27,.78);z-index:600;display:flex;align-items:center;justify-content:center;padding:1rem}
+#cropper .win{position:static;width:min(34rem,100%);max-height:100%}
+#cropper .wb{padding:1rem;overflow:auto;display:grid;gap:.8rem;justify-items:center}
+#cropper .stage{position:relative;line-height:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#cropper canvas{max-width:100%;max-height:52dvh}
+#cropBox{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(29,29,27,.6);cursor:move}
+#cropBox i{position:absolute;width:1.5rem;height:1.5rem;background:var(--lime);border:2px solid var(--ink)}
+#cropBox i[data-h=nw]{left:-2px;top:-2px;cursor:nwse-resize}
+#cropBox i[data-h=ne]{right:-2px;top:-2px;cursor:nesw-resize}
+#cropBox i[data-h=sw]{left:-2px;bottom:-2px;cursor:nesw-resize}
+#cropBox i[data-h=se]{right:-2px;bottom:-2px;cursor:nwse-resize}
+#cropper .chips{margin:0;justify-content:center}
+#cropper .chip{cursor:pointer}
+@media (max-width:520px){#cropper .chips{gap:.3rem}#cropper .chip{padding:.2rem .35rem}#cropper .btns{display:grid;grid-template-columns:1fr 1fr;width:100%}}
 .pend .f{display:grid;gap:.4rem}
 .pend .f input[type=text],.pend .f input[type=date]{padding:.3rem .45rem;font-size:.85rem}
 .pend .f textarea{padding:.3rem .45rem;font-size:.85rem;min-height:3.4rem}
@@ -261,6 +277,7 @@ textarea{resize:vertical;min-height:4.2rem}
 .wmedia{background:var(--ink);display:flex;align-items:center;justify-content:center;min-height:0;min-width:0;overflow:hidden;position:relative}
 .wmedia img,.wmedia video{max-width:100%;max-height:100%;object-fit:contain;display:block}
 .wmedia.fade img,.wmedia.fade video{animation:wf .5s}
+.wmedia .cropbtn{position:absolute;right:.7rem;bottom:.7rem}
 @keyframes wf{from{opacity:0;scale:.97}}
 .winfo{border-left:2px solid var(--ink);padding:1rem;display:flex;flex-direction:column;gap:.9rem;overflow:auto}
 .winfo time{font:600 .86rem var(--mono)}
@@ -371,6 +388,17 @@ body.viewer .owner-only{display:none!important}
     <div class="walk-body">
       <div class="wmedia" id="wMedia"></div>
       <div class="winfo" id="wInfo"></div>
+    </div>
+  </div>
+</div>
+
+<div id="cropper" hidden>
+  <div class="win" role="dialog" aria-label="Crop and turn photo">
+    <div class="tb"><span class="tb-title">crop &amp; turn</span></div>
+    <div class="wb">
+      <div class="stage"><canvas id="cropView"></canvas><div id="cropBox"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+      <div class="chips" id="cropShapes"></div>
+      <div class="btns"><button class="btn sm" data-act="crop-turn">↻ rotate</button><button class="btn sm" data-act="crop-reset">original</button><button class="btn sm" data-act="crop-cancel">cancel</button><button class="btn sm primary" data-act="crop-done">✓ use this</button></div>
     </div>
   </div>
 </div>
@@ -976,7 +1004,7 @@ function renderAdd(b) {
 }
 function renderPending() {
   const list = $('#pendList'); if (!list) return;
-  list.innerHTML = pending.map((p, i) => `<div class="pend">${p.type === 'image' ? `<img class="th" src="${p.thumb}" alt="">` : `<video class="th" src="${p.thumb}#t=0.1" muted preload="metadata"></video>`}
+  list.innerHTML = pending.map((p, i) => `<div class="pend"><div class="media">${p.type === 'image' ? `<img class="th" src="${p.thumb}" alt="">` : `<video class="th" src="${p.thumb}#t=0.1" muted preload="metadata"></video>`}${p.type === 'image' && p.file.type !== 'image/gif' ? `<button class="btn sm" data-act="pend-crop" data-arg="${i}">Crop</button>` : ''}</div>
     <div class="f"><input type="text" data-pi="${i}" data-f="title" placeholder="title (optional)" aria-label="Title" value="${esc(p.title)}" maxlength="80">
     <textarea data-pi="${i}" data-f="caption" placeholder="caption or little note (optional)" aria-label="Caption" maxlength="1000">${esc(p.caption)}</textarea>
     <div class="row"><input type="date" data-pi="${i}" data-f="date" value="${p.date}" style="width:auto"><label class="ck"><input type="checkbox" data-pi="${i}" data-f="core" ${p.core ? 'checked' : ''}> ★ core memory</label></div></div>
@@ -990,6 +1018,110 @@ function queueFiles(files) {
   ok.forEach(f => pending.push({ file: f, type: f.type.startsWith('video') ? 'video' : 'image', thumb: URL.createObjectURL(f), title: '', caption: '', core: false, date: f.lastModified ? dateKey(new Date(f.lastModified)) : addDate }));
   openWin('add'); renderPending();
 }
+/* ----- crop & turn (photos waiting to be saved, and saved ones) ----- */
+// box is kept as fractions of the turned picture, so it holds at any screen size
+const SHAPES = { free: 0, vertical: 3 / 4, horizontal: 4 / 3, square: 1 };
+const full = () => ({ x: 0, y: 0, w: 1, h: 1 });
+let crop = null;
+async function openCrop(p) {
+  const src = p.orig || p.file;
+  try {
+    const bmp = await createImageBitmap(src, { imageOrientation: 'from-image' });
+    crop = { p, bmp, turn: 0, shape: 'free', box: full(), ...(p.edit && structuredClone(p.edit)) };
+  } catch { toast('This photo cannot be edited here'); return; }
+  $('#cropper').hidden = false; drawCrop();
+}
+function turned(max) {
+  const { bmp, turn } = crop, side = turn % 2;
+  const sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * sc), h = Math.round(bmp.height * sc);
+  const c = document.createElement('canvas'); c.width = side ? h : w; c.height = side ? w : h;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.translate(c.width / 2, c.height / 2); g.rotate(turn * Math.PI / 2); g.drawImage(bmp, -w / 2, -h / 2, w, h);
+  return c;
+}
+function drawCrop() {
+  const c = turned(1200), v = $('#cropView'); v.width = c.width; v.height = c.height; v.getContext('2d').drawImage(c, 0, 0);
+  $('#cropShapes').innerHTML = Object.keys(SHAPES).map(k => `<button class="chip ${crop.shape === k ? 'on' : ''}" data-act="crop-shape" data-arg="${k}">${k}</button>`).join('');
+  placeBox();
+}
+function placeBox() {
+  const b = crop.box, st = $('#cropBox').style;
+  st.left = b.x * 100 + '%'; st.top = b.y * 100 + '%'; st.width = b.w * 100 + '%'; st.height = b.h * 100 + '%';
+}
+// width/height ratio of the chosen shape, expressed in box fractions (0 = free)
+const boxRatio = () => { const v = $('#cropView'); return SHAPES[crop.shape] * v.height / v.width; };
+function setShape(k) {
+  crop.shape = k; const r = boxRatio();
+  if (r) { const w = Math.min(1, r), h = w / r; crop.box = { x: (1 - w) / 2, y: (1 - h) / 2, w, h }; }
+  else crop.box = full();
+  drawCrop();
+}
+function closeCrop() { if (!crop) return; crop.bmp.close(); crop = null; $('#cropper').hidden = true; }
+async function applyCrop() {
+  const { p, turn, shape, box } = crop;
+  const untouched = !turn && box.w > 0.999 && box.h > 0.999;
+  let out = p.orig || p.file;
+  if (!untouched) {
+    const c = turned(3200), o = document.createElement('canvas');
+    o.width = Math.max(1, Math.round(box.w * c.width)); o.height = Math.max(1, Math.round(box.h * c.height));
+    o.getContext('2d').drawImage(c, box.x * c.width, box.y * c.height, o.width, o.height, 0, 0, o.width, o.height);
+    out = await new Promise(r => o.toBlob(r, 'image/jpeg', 0.9));
+    if (!out) { toast('Could not crop this photo'); return; }
+  }
+  const changed = out !== p.file;
+  p.orig = p.orig || p.file; p.file = out; p.edit = untouched ? null : { turn, shape, box };
+  closeCrop();
+  if (p.id) { if (changed) await saveCropped(p); return; }
+  URL.revokeObjectURL(p.thumb); p.thumb = URL.createObjectURL(out); renderPending();
+}
+const canCrop = m => m.type === 'image' && m.blob && !/gif|svg/.test(m.blob.type);
+async function cropSaved(m) {
+  let kept = null;
+  try { kept = await idb.get('orig:' + m.id); } catch {}
+  openCrop({ id: m.id, file: m.blob, orig: kept?.blob, edit: kept?.edit });
+}
+async function saveCropped(p) {
+  const m = byId(p.id); if (!m) return;
+  m.blob = p.edit ? await shrink(p.file) : p.orig;
+  URL.revokeObjectURL(urls.get(m.id)); urls.delete(m.id);
+  try { m.thumb = await makeThumb(m); m.noThumb = false; } catch { m.thumb = undefined; }
+  await persist(async () => {
+    if (p.edit) await idb.set('orig:' + m.id, { blob: p.orig, edit: p.edit });
+    await idb.put(m);
+    if (!p.edit) await idb.delKey('orig:' + m.id);
+    if (m.thumb) await idb.set('thumb:' + m.id, m.thumb); else await idb.delKey('thumb:' + m.id);
+  });
+  const img = !$('#walk').hidden && W.ids[W.i] === m.id && $('#wMedia img'); if (img) img.src = url(m);
+  refresh(); toast('Photo updated ✦');
+}
+let cropDrag = null;
+$('#cropper .stage').addEventListener('pointerdown', e => {
+  if (!crop || !e.target.closest('#cropBox')) return;
+  e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
+  cropDrag = { h: e.target.dataset.h, x: e.clientX, y: e.clientY, box: { ...crop.box } };
+});
+$('#cropper .stage').addEventListener('pointermove', e => {
+  if (!cropDrag || !crop) return;
+  const r = $('#cropView').getBoundingClientRect(), { h, box } = cropDrag;
+  const dx = (e.clientX - cropDrag.x) / r.width, dy = (e.clientY - cropDrag.y) / r.height;
+  const lim = (v, a, b) => Math.min(b, Math.max(a, v));
+  if (!h) crop.box = { ...box, x: lim(box.x + dx, 0, 1 - box.w), y: lim(box.y + dy, 0, 1 - box.h) };
+  else {
+    // the opposite corner stays put while this one follows the finger
+    const west = h[1] === 'w', north = h[0] === 'n';
+    const ax = west ? box.x + box.w : box.x, ay = north ? box.y + box.h : box.y;
+    const maxW = west ? ax : 1 - ax, maxH = north ? ay : 1 - ay;
+    let w = lim(box.w + (west ? -dx : dx), Math.min(0.1, maxW), maxW);
+    let hh = lim(box.h + (north ? -dy : dy), Math.min(0.1, maxH), maxH);
+    const k = boxRatio();
+    if (k) { w = Math.min(Math.max(w, hh * k), maxW, maxH * k); hh = w / k; }
+    crop.box = { x: west ? ax - w : ax, y: north ? ay - hh : ay, w, h: hh };
+  }
+  placeBox();
+});
+['pointerup', 'pointercancel'].forEach(t => $('#cropper .stage').addEventListener(t, () => { cropDrag = null; }));
+
 async function shrink(file) {
   if (file.type === 'image/gif' || file.type === 'image/svg+xml') return file;
   try {
@@ -1202,6 +1334,7 @@ function renderWalk() {
   markSeen(m.id);
   media.classList.remove('fade'); void media.offsetWidth; media.classList.add('fade');
   media.innerHTML = m.type === 'image' ? `<img src="${u}" alt="${esc(m.title || 'memory')}">` : `<video src="${u}" controls playsinline ${W.auto ? 'autoplay' : ''}></video>`;
+  if (W.edit && !VIEWER && canCrop(m)) media.insertAdjacentHTML('beforeend', '<button class="btn sm cropbtn" data-act="walk-crop">Crop</button>');
   Player.duck = false; Player.applyVol();
   const v = $('video', media);
   if (v) {
@@ -1274,6 +1407,13 @@ const A = {
   pick: () => $('#fileMedia').click(),
   'pend-remove': arg => { URL.revokeObjectURL(pending[+arg].thumb); pending.splice(+arg, 1); renderPending(); },
   'save-pending': () => savePending(),
+  'pend-crop': arg => openCrop(pending[+arg]),
+  'walk-crop': () => cropSaved(byId(W.ids[W.i])),
+  'crop-turn': () => { crop.turn = (crop.turn + 1) % 4; setShape(crop.shape); },
+  'crop-shape': arg => setShape(arg),
+  'crop-reset': () => { crop.turn = 0; crop.shape = 'free'; crop.box = full(); drawCrop(); },
+  'crop-cancel': () => closeCrop(),
+  'crop-done': () => applyCrop(),
   'clear-pending': () => { pending.forEach(p => URL.revokeObjectURL(p.thumb)); pending = []; renderPending(); },
   sample: () => addSamples(),
   'toggle-music': () => Player.toggle(),
@@ -1286,7 +1426,7 @@ const A = {
   import: () => $('#fileImport').click(),
   'reset-all': async () => {
     if (!confirm('Erase ALL memories from this browser? This cannot be undone.')) return;
-    const gone = mems.map(m => m.id); mems = []; urls.clear(); musicRec = null; await persist(async () => { for (const id of gone) await idb.delKey('thumb:' + id); await idb.clear(); await idb.delKey('music'); });
+    const gone = mems.map(m => m.id); mems = []; urls.clear(); musicRec = null; await persist(async () => { for (const id of gone) { await idb.delKey('thumb:' + id); await idb.delKey('orig:' + id); } await idb.clear(); await idb.delKey('music'); });
     await replaceSecret(noSecret()); await persist(() => idb.delKey('secret')); closeWin('secret');
     Player.setSource(null); refresh(); toast('All cleared');
   },
@@ -1318,7 +1458,7 @@ const A = {
   'walk-save': async () => { const m = byId(W.ids[W.i]); const nd = $('#eDate').value || m.date; if (nd !== m.date) { m.date = nd; m.ord = Date.now(); } m.title = $('#eTitle').value.trim(); m.caption = $('#eCap').value.trim(); await persist(() => idb.put(m)); W.edit = false; renderWalk(); refresh(); },
   'walk-del': async () => {
     if (!confirm('Delete this memory for good?')) return;
-    const id = W.ids[W.i]; mems = mems.filter(m => m.id !== id); urls.delete(id); await persist(async () => { await idb.del(id); await idb.delKey('thumb:' + id); });
+    const id = W.ids[W.i]; mems = mems.filter(m => m.id !== id); urls.delete(id); await persist(async () => { await idb.del(id); await idb.delKey('thumb:' + id); await idb.delKey('orig:' + id); });
     W.ids.splice(W.i, 1); refresh(); if (!W.ids.length) closeWalk(); else { W.i = Math.min(W.i, W.ids.length - 1); renderWalk(); }
   },
 };
@@ -1340,6 +1480,7 @@ document.addEventListener('keydown', e => {
   const t = e.target;
   if ((e.key === 'Enter' || e.key === ' ') && t.matches && t.matches('[data-act][tabindex],.drop,#splash') && !t.matches('input,textarea')) { e.preventDefault(); t.click(); return; }
   if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable) return;
+  if (crop) { if (e.key === 'Escape') closeCrop(); return; }
   if (!$('#walk').hidden) {
     if (e.key === 'Escape') closeWalk(); else if (e.key === 'ArrowRight') walkGo(1); else if (e.key === 'ArrowLeft') walkGo(-1);
     return;
