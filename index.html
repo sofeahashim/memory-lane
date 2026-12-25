@@ -119,13 +119,19 @@ button.chip:hover{background:var(--lime)}
 .prow{display:flex;align-items:center;justify-content:space-between;font-size:.86rem}
 .pbtn{border:2px solid var(--paper);background:var(--ink);color:var(--paper);width:2.6rem;height:1.7rem;cursor:pointer;font-size:.86rem}
 .pbtn:hover{background:var(--orange);color:var(--ink)}
+.ctl{display:flex;gap:.4rem}
+.pbtn.skip{width:2rem;padding:0}
+.lock{width:1.3rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:2;display:block}
+.lock rect{fill:var(--ink);stroke:var(--ink)}
+.empty .lock{width:2.2rem;height:2.5rem;margin:0 auto .6rem}
 .prow2{display:flex;align-items:center;gap:.6rem;margin-top:.7rem;font-size:.86rem;color:var(--muted-dark)}
 .prow2 input[type=range]{flex:1;accent-color:var(--orange);height:.8rem}
 .prow2 button{white-space:nowrap;background:none;border:0;color:var(--paper);font:inherit;cursor:pointer;text-decoration:underline}
 
 #pill{display:none;position:fixed;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));z-index:290;align-items:center;gap:.8rem;background:var(--ink);color:var(--paper);border:0;border-radius:3rem;padding:.4rem .4rem .4rem 1.1rem;box-shadow:4px 4px 0 var(--orange);font:.9rem var(--mono);cursor:pointer}
 #pill span{max-width:10rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#pill b{width:2.6rem;height:2.6rem;border-radius:50%;background:var(--lime);color:var(--ink);display:grid;place-items:center;font-size:.86rem}
+#pillBtn{width:2.6rem;height:2.6rem;border:0;padding:0;border-radius:50%;background:var(--lime);color:var(--ink);display:grid;place-items:center;font:600 .86rem var(--mono);cursor:pointer}
+.pskip{width:2.6rem;height:2.6rem;margin-right:-.4rem;padding:0;border-radius:50%;border:2px solid var(--paper);background:none;color:var(--paper);font:600 .8rem var(--mono);cursor:pointer}
 
 /* ---------- icons ---------- */
 #icons{position:absolute;right:1.3rem;top:1.1rem;bottom:2.5rem;display:flex;flex-flow:column wrap;align-content:flex-end;gap:1rem 1rem;z-index:4}
@@ -135,6 +141,15 @@ button.chip:hover{background:var(--lime)}
 .ico.doc .g{width:2.5rem;height:3rem}
 .ico .l{font:.86rem var(--mono);background:var(--paper);border:1px solid var(--ink);padding:.05rem .35rem;white-space:nowrap}
 .ico:hover .l,.ico.sel .l{background:var(--ink);color:var(--paper)}
+#leftIcons{position:absolute;left:1.3rem;top:1.1rem;z-index:4}
+#leftIcons .l{max-width:9rem;overflow:hidden;text-overflow:ellipsis}
+.letter{white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.1rem;line-height:1.5;margin:0 0 1rem}
+.shots{display:grid;gap:.9rem;margin-bottom:1rem}
+.shots img,.shots video{display:block;width:100%;border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);background:var(--ink)}
+.thumbs{display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:.7rem}
+.thumbs div{position:relative}
+.thumbs img,.thumbs video{width:4.4rem;height:4.4rem;object-fit:cover;border:2px solid var(--ink);display:block;background:var(--ink)}
+.thumbs button{position:absolute;top:-.4rem;right:-.4rem;padding:0 .35rem}
 .tip{position:absolute;left:1.2rem;bottom:.9rem;margin:0;font:.86rem var(--mono);color:#4d493e}
 
 /* ---------- memory grid ---------- */
@@ -279,6 +294,7 @@ body.viewer .owner-only{display:none!important}
   #hero{width:100%;max-width:30rem}
   #icons{flex-flow:row wrap;justify-content:center;gap:1.2rem .6rem;order:3}
   .sticky{width:min(16rem,100%)}
+  #leftIcons{order:3}
   #player{display:none}
   #pill{display:flex}
   #desk{padding-bottom:6rem}
@@ -335,16 +351,17 @@ body.viewer .owner-only{display:none!important}
     <div class="pb">
       <div class="trk" id="trk">♪ music box loop</div>
       <div class="prog"><i id="prog"></i></div>
-      <div class="prow"><span id="tcur">00:00</span><button class="pbtn" id="pbtn" data-act="toggle-music" aria-label="Play or pause music">▷</button><span id="tdur">00:27</span></div>
+      <div class="prow"><span id="tcur">00:00</span><span class="ctl"><button class="pbtn skip" data-act="song-prev" aria-label="Previous song" hidden>|◁</button><button class="pbtn" id="pbtn" data-act="toggle-music" aria-label="Play or pause music">▷</button><button class="pbtn skip" data-act="song-next" aria-label="Next song" hidden>▷|</button></span><span id="tdur">00:27</span></div>
       <div class="prow2"><span>vol</span><input type="range" id="vol" min="0" max="1" step="0.05" value="0.6" aria-label="Volume"><button class="owner-only" data-act="music-upload">change ♪</button></div>
     </div>
   </section>
 
   <nav id="icons" aria-label="Desktop"></nav>
+  <nav id="leftIcons" aria-label="Locked folder"></nav>
   <p class="tip">Tip: double-click an icon to open a window. Drag windows by their title bar.</p>
 </main>
 
-<button id="pill" data-act="toggle-music" aria-label="Turn music on or off"><span id="pillText">♪ muted</span><b id="pillBtn">▷</b></button>
+<div id="pill" data-act="toggle-music"><span id="pillText">♪ muted</span><button class="pskip skip" data-act="song-next" aria-label="Next song" hidden>▷|</button><button id="pillBtn" data-act="toggle-music" aria-label="Turn music on or off">▷</button></div>
 
 <div id="windows"></div>
 
@@ -361,6 +378,8 @@ body.viewer .owner-only{display:none!important}
 <div id="toast" role="status"></div>
 <input type="file" id="fileMedia" accept="image/*,video/*" multiple hidden>
 <input type="file" id="fileMusic" accept="audio/*,audio/mpeg,.mp3,.m4a,.aac,.wav,.ogg" hidden>
+<input type="file" id="fileSecret" accept="image/*,video/*" multiple hidden>
+<input type="file" id="fileSecretSong" accept="audio/*,audio/mpeg,.mp3,.m4a,.aac,.wav,.ogg" hidden>
 <input type="file" id="fileImport" accept=".zip,.json,.html,application/zip,application/json,text/html" hidden>
 
 <script>
@@ -393,6 +412,11 @@ let meta = { ...DEFAULT_META };
 let mems = [];            // {id,type,blob,date,caption,core,created}
 let musicRec = null;      // {blob,name}
 const urls = new Map();
+const noSecret = () => ({ name: '', title: '', letter: '', items: [], song: null });
+let secret = noSecret();   // the locked folder: a letter, pictures and a song, opened after every memory is seen
+const hasSecret = () => !!(secret.title || secret.letter || secret.items.length || secret.song);
+const folderName = () => (secret.name || 'locked') + '/';
+const lockSVG = open => `<svg class="lock" viewBox="0 0 20 24" aria-hidden="true"><path d="${open ? 'M5 11V6a5 5 0 0 1 10 0v1' : 'M5 11V7a5 5 0 0 1 10 0v4'}"/><rect x="2" y="11" width="16" height="11"/></svg>`;
 const url = m => { if (m.src) return m.src; if (!urls.has(m.id)) urls.set(m.id, URL.createObjectURL(m.blob)); return urls.get(m.id); };
 
 const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -443,6 +467,26 @@ let canSave = true;
 const persist = async fn => { if (VIEWER || !canSave) return; try { await fn(); } catch (e) { console.warn(e); toast('Could not save to this browser — export a backup!'); } };
 const saveMeta = () => { if (!VIEWER) try { localStorage.setItem('memorylane.meta', JSON.stringify(meta)); } catch {} };
 
+const saveSecret = () => persist(() => idb.set('secret', { name: secret.name, title: secret.title, letter: secret.letter, ids: secret.items.map(x => x.id) }));
+async function loadSecret() {
+  const r = await idb.get('secret'); if (!r) return;
+  const { ids = [], ...text } = r, items = [];
+  for (const id of ids) { const x = await idb.get('secret:' + id); if (x) items.push(x); }
+  secret = { ...noSecret(), ...text, items, song: (await idb.get('secretSong')) || null };
+}
+/* one locked folder at a time: storing a new one drops whatever the old one held */
+async function replaceSecret(next) {
+  const old = secret.items.map(x => x.id), stale = secret.song && secret.song !== next.song && Player.rec === secret.song;
+  secret = next;
+  if (stale) { const was = Player.setSource(musicRec); if (was) Player.play(); }
+  await persist(async () => {
+    for (const id of old) await idb.delKey('secret:' + id);
+    for (const x of next.items) await idb.set('secret:' + x.id, x);
+    if (next.song) await idb.set('secretSong', next.song); else await idb.delKey('secretSong');
+  });
+  await saveSecret();
+}
+
 /* ============================== data <-> file ============================== */
 const toDataURL = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
 const fromDataURL = async d => (await fetch(d)).blob();
@@ -451,6 +495,11 @@ async function serialize() {
   const out = { v: 1, meta, mems: [], music: null };
   for (const m of sorted('asc')) out.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, ord: m.ord, thumb: m.thumb, data: await toDataURL(m.blob) });
   if (musicRec) out.music = { name: musicRec.name, data: await toDataURL(musicRec.blob) };
+  if (hasSecret()) {
+    out.secret = { name: secret.name, title: secret.title, letter: secret.letter, items: [], song: null };
+    for (const x of secret.items) out.secret.items.push({ id: x.id, type: x.type, data: await toDataURL(x.blob) });
+    if (secret.song) out.secret.song = { name: secret.song.name, data: await toDataURL(secret.song.blob) };
+  }
   return out;
 }
 async function hydrate(data, files) {
@@ -459,9 +508,17 @@ async function hydrate(data, files) {
   const fromZip = x => { const f = files.get(x.src); if (!f) throw new Error('backup is incomplete'); return { blob: f.slice(0, f.size, x.mime) }; };
   for (const m of data.mems || []) list.push(upgrade({ id: m.id || uid(), type: m.type, ...(files ? fromZip(m) : m.src ? { src: m.src } : { blob: await fromDataURL(m.data) }), date: m.date, title: m.title, caption: m.caption || '', core: !!m.core, created: m.created || Date.now(), ord: m.ord, thumb: safeThumb(m.thumb) }));
   const music = data.music ? { name: data.music.name, ...(files ? fromZip(data.music) : data.music.src ? { src: data.music.src } : { blob: await fromDataURL(data.music.data) }) } : null;
-  return { meta: { ...DEFAULT_META, ...(data.meta || {}) }, mems: list, music };
+  let hidden = null;
+  if (data.secret) {
+    const media = async x => (files ? fromZip(x) : x.src ? { src: x.src } : { blob: await fromDataURL(x.data) });
+    const d = data.secret, items = [];
+    for (const x of d.items || []) items.push({ id: x.id || uid(), type: x.type, ...(await media(x)) });
+    hidden = { ...noSecret(), name: d.name || '', title: d.title || '', letter: d.letter || '', items, song: d.song ? { name: d.song.name, ...(await media(d.song)) } : null };
+  }
+  return { meta: { ...DEFAULT_META, ...(data.meta || {}) }, mems: list, music, secret: hidden };
 }
-const estSize = () => (mems.reduce((a, m) => a + m.blob.size, 0) + (musicRec ? musicRec.blob.size : 0)) * 1.37;
+const allBlobs = () => [...mems, ...secret.items, ...(musicRec ? [musicRec] : []), ...(secret.song ? [secret.song] : [])].map(x => x.blob);
+const estSize = () => allBlobs().reduce((a, x) => a + x.size, 0) * 1.37;
 const fmtSize = b => b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 600000); }
 const slug = () => (meta.title || 'memory-lane').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'memory-lane';
@@ -538,6 +595,14 @@ function bundle() {
     data.mems.push({ id: m.id, type: m.type, date: m.date, title: m.title, caption: m.caption, core: m.core, created: m.created, ord: m.ord, thumb: m.thumb, mime: m.blob.type, src });
   });
   if (musicRec) { const src = 'media/music.' + extOf(musicRec.blob, 'mp3'); files.push({ name: src, blob: musicRec.blob }); data.music = { name: musicRec.name, mime: musicRec.blob.type, src }; }
+  if (hasSecret()) {
+    data.secret = { name: secret.name, title: secret.title, letter: secret.letter, items: [], song: null };
+    secret.items.forEach((x, i) => {
+      const src = `media/secret-${String(i + 1).padStart(3, '0')}.${extOf(x.blob, x.type === 'video' ? 'mp4' : 'jpg')}`;
+      files.push({ name: src, blob: x.blob }); data.secret.items.push({ id: x.id, type: x.type, mime: x.blob.type, src });
+    });
+    if (secret.song) { const src = 'media/secret-song.' + extOf(secret.song.blob, 'mp3'); files.push({ name: src, blob: secret.song.blob }); data.secret.song = { name: secret.song.name, mime: secret.song.blob.type, src }; }
+  }
   return { data, files };
 }
 
@@ -601,6 +666,7 @@ const Player = {
   toggle() { this.playing ? this.pause() : this.play(); },
   setSource(rec) {
     const was = this.playing;
+    this.rec = rec || null;
     this.pause();
     if (this.audio) { this.audio.src = ''; this.audio = null; }
     if (this.ctx) { this.ctx.close(); this.ctx = null; this.master = null; }
@@ -616,6 +682,8 @@ const Player = {
   dur() { return this.kind === 'file' ? (this.audio && isFinite(this.audio.duration) ? this.audio.duration : 0) : LOOP; },
   ui() {
     const fmt = s => `${pad(Math.floor(s / 60))}:${pad(Math.floor(s % 60))}`;
+    const two = songs().length > 1;
+    $$('.skip').forEach(b => { b.hidden = !two; });
     $('#pbtn').textContent = this.playing ? '❚❚' : '▷';
     $('#trk').textContent = '♪ ' + this.name;
     const pt = this.playing ? '♪ ' + this.name.split(' — ')[0] : '♪ muted';
@@ -636,6 +704,7 @@ const SPECS = {
   add:      { title: 'add_memory.new',   w: 600, h: 580, render: renderAdd, static: true, owner: true },
   share:    { title: 'share.eml',        w: 510, h: 600, render: renderShare, owner: true },
   settings: { title: 'settings.cfg',     w: 500, h: 620, render: renderSettings, static: true, owner: true },
+  secret:   { get title() { return esc(folderName()); }, w: 540, h: 620, render: renderSecret, static: true },
 };
 
 function openWin(id) {
@@ -648,7 +717,7 @@ function openWin(id) {
   const dw = $('#desk').clientWidth, dh = $('#desk').clientHeight;
   const w = Math.min(spec.w, dw - 20), h = Math.min(spec.h, dh - 20);
   el.style.width = w + 'px'; el.style.height = h + 'px';
-  el.style.left = Math.max(8, Math.min(dw - w - 8, 60 + (n % 6) * 34)) + 'px';
+  el.style.left = Math.max(8, Math.min(dw - w - 8, (id === 'secret' ? 190 : 60) + (n % 6) * 34)) + 'px';   // keep the left folder in view
   el.style.top = Math.max(8, Math.min(dh - h - 8, 24 + (n % 6) * 30)) + 'px';
   el.style.marginTop = 'var(--menu-h)';
   $('#windows').appendChild(el);
@@ -657,7 +726,7 @@ function openWin(id) {
   focusWin(id);
 }
 function focusWin(id) { WIN[id].el.style.zIndex = ++zTop; }
-function closeWin(id) { if (!WIN[id]) return; WIN[id].el.remove(); delete WIN[id]; }
+function closeWin(id) { if (!WIN[id]) return; if (id === 'secret') leavePeek(); WIN[id].el.remove(); delete WIN[id]; }
 function refresh() {
   for (const id in WIN) if (!SPECS[id].static) { const b = WIN[id].body, st = b.scrollTop; SPECS[id].render(b); b.scrollTop = st; }
   renderDesk();
@@ -863,7 +932,7 @@ function renderPending() {
   const list = $('#pendList'); if (!list) return;
   list.innerHTML = pending.map((p, i) => `<div class="pend">${p.type === 'image' ? `<img class="th" src="${p.thumb}" alt="">` : `<video class="th" src="${p.thumb}#t=0.1" muted preload="metadata"></video>`}
     <div class="f"><input type="text" data-pi="${i}" data-f="title" placeholder="title (optional)" aria-label="Title" value="${esc(p.title)}" maxlength="80">
-    <textarea data-pi="${i}" data-f="caption" placeholder="caption or little note (optional)" aria-label="Caption" maxlength="600">${esc(p.caption)}</textarea>
+    <textarea data-pi="${i}" data-f="caption" placeholder="caption or little note (optional)" aria-label="Caption" maxlength="650">${esc(p.caption)}</textarea>
     <div class="row"><input type="date" data-pi="${i}" data-f="date" value="${p.date}" style="width:auto"><label class="ck"><input type="checkbox" data-pi="${i}" data-f="core" ${p.core ? 'checked' : ''}> ★ core memory</label></div></div>
     <button class="btn sm" data-act="pend-remove" data-arg="${i}" aria-label="Remove">✕</button></div>`).join('');
   $('#pendBtns').innerHTML = pending.length ? `<button class="btn primary" data-act="save-pending">Save ${pending.length} memor${pending.length === 1 ? 'y' : 'ies'}</button><button class="btn" data-act="clear-pending">Clear</button>` : '';
@@ -901,7 +970,7 @@ async function savePending() {
 /* ----- share ----- */
 function renderShare(b) {
   const canShare = !!(navigator.canShare && navigator.share);
-  const blobs = [...mems.map(m => m.blob), ...(musicRec ? [musicRec.blob] : [])];
+  const blobs = allBlobs();
   const total = blobs.reduce((a, x) => a + x.size, 0), tooBig = blobs.filter(x => x.size >= GH_FILE).length;
   const mov = mems.filter(m => m.blob.type === 'video/quicktime').length;
   const warn = t => `<p style="color:#c4220b">${t}</p>`;
@@ -913,6 +982,78 @@ function renderShare(b) {
     <div class="btns"><button class="btn lime" data-act="site" ${mems.length ? '' : 'disabled'}>↓ Export as Website (.zip)</button></div></div>
     <div class="sect"><h3>Backup &amp; restore</h3><p>Everything is stored in this browser only. Keep a backup so a cleared cache can’t take your memories.</p>
     <div class="btns"><button class="btn" data-act="backup">↓ Backup (.zip)</button><button class="btn" data-act="import">↑ Import…</button></div></div>`;
+}
+
+/* ----- the locked folder ----- */
+let peek = false;            // the owner is previewing what the receiver gets
+let justUnlocked = false;
+let seen = null, seenKey = '';
+function loadSeen() {
+  let h = 5381; for (const c of mems.map(m => m.id).sort().join()) h = (h * 33 + c.charCodeAt(0)) >>> 0;
+  seenKey = 'memorylane.seen.' + h;
+  try { seen = new Set(JSON.parse(localStorage.getItem(seenKey) || '[]')); } catch { seen = new Set(); }
+}
+const seenCount = () => mems.filter(m => seen && seen.has(m.id)).length;
+const unlocked = () => !VIEWER || seenCount() >= mems.length;
+function markSeen(id) {
+  if (!VIEWER || !hasSecret() || seen.has(id)) return;
+  seen.add(id);
+  try { localStorage.setItem(seenKey, JSON.stringify([...seen])); } catch {}
+  renderSecretIcon();
+  if (unlocked()) { justUnlocked = true; toast(`✦ ${folderName()} is unlocked`); confetti(); }
+  if (WIN.secret) renderSecret(WIN.secret.body);
+}
+/* the first song always plays; the unlocked one joins it once the folder is open */
+const songs = () => (secret.song && unlocked() ? [musicRec, secret.song] : [musicRec]);
+function skipSong(step) {
+  const l = songs(), i = l.indexOf(Player.rec || null);
+  Player.setSource(l[(i + step + l.length) % l.length]); Player.play();
+}
+let songShown = false;   // switch to the new song once, then leave the choice to the listener
+function secretSong() {
+  if (!secret.song || songShown) return;
+  songShown = true;
+  Player.setSource(secret.song); Player.play();
+}
+function letterHTML() {
+  return `${secret.title ? `<h3 style="margin:0 0 .8rem;font-size:1.6rem">${esc(secret.title)}</h3>` : ''}${secret.letter ? `<p class="letter">${esc(secret.letter)}</p>` : ''}
+    <div class="shots">${secret.items.map(x => x.type === 'video' ? `<video src="${url(x)}" controls playsinline preload="metadata"></video>` : `<img src="${url(x)}" alt="">`).join('')}</div>
+    ${secret.song ? `<p class="mono muted" style="font-size:.86rem">♪ a new song: ${esc(secret.song.name)}</p>` : ''}`;
+}
+function renderSecret(b) {
+  if (VIEWER && !unlocked()) {
+    b.innerHTML = `<div class="empty">${lockSVG(false)}<p style="margin:0">This folder is locked for some reason.</p></div>`;
+    return;
+  }
+  if (VIEWER || peek) {
+    b.innerHTML = (peek ? '<div class="btns" style="margin-bottom:1rem"><button class="btn sm" data-act="secret-peek">← back to editing</button></div>' : '') + letterHTML();
+    $$('video', b).forEach(v => { v.onplay = () => { Player.duck = true; Player.applyVol(); }; v.onpause = v.onended = () => { Player.duck = false; Player.applyVol(); }; });
+    secretSong();
+    return;
+  }
+  b.innerHTML = `<div class="sect"><p>A surprise that stays locked until they have seen <b>every memory</b>. Leave it empty and they won’t see this folder at all.</p>
+    <div class="field"><label for="xName">folder name</label><input type="text" id="xName" maxlength="24" placeholder="locked" value="${esc(secret.name)}"></div>
+    <div class="field"><label for="xTitle">heading (optional)</label><input type="text" id="xTitle" maxlength="80" value="${esc(secret.title)}"></div>
+    <div class="field"><label for="xLetter">letter (optional)</label><textarea id="xLetter" maxlength="5000" style="min-height:9rem">${esc(secret.letter)}</textarea></div></div>
+    <div class="sect"><h3>Pictures &amp; videos</h3><div class="thumbs">${secret.items.map((x, i) => `<div>${x.type === 'video' ? `<video src="${url(x)}#t=0.1" muted preload="metadata"></video>` : `<img src="${url(x)}" alt="">`}<button class="btn sm" data-act="secret-remove" data-arg="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>
+    <div class="btns"><button class="btn" data-act="secret-pick">+ Add pictures or videos</button></div></div>
+    <div class="sect"><h3>Songs</h3><p>Once unlocked, they can switch between the two.</p>
+    <div class="lbl">before unlocking</div><span class="kv">♪ ${esc(musicRec ? musicRec.name : 'music box loop')}</span>
+    <div class="btns" style="margin-bottom:1rem"><button class="btn sm" data-act="music-upload">Choose first song</button></div>
+    <div class="lbl">after unlocking</div><span class="kv">♪ ${secret.song ? esc(secret.song.name) : 'none — the music stays the same'}</span>
+    <div class="btns"><button class="btn sm" data-act="secret-song">Choose unlocked song</button>${secret.song ? '<button class="btn sm" data-act="secret-song-remove">Remove</button>' : ''}${secret.song && musicRec ? '<button class="btn sm" data-act="song-swap">⇅ Swap the two</button>' : ''}</div></div>
+    <div class="sect"><div class="btns"><button class="btn primary" data-act="secret-peek" ${hasSecret() ? '' : 'disabled'}>See what they’ll get</button></div></div>`;
+}
+function renderSecretIcon() {
+  const nav = $('#leftIcons');
+  if (VIEWER && !hasSecret()) { nav.innerHTML = ''; return; }
+  const open = VIEWER && unlocked();
+  nav.innerHTML = `<button class="ico folder" data-ico="secret" style="--c:${open ? 'var(--lime)' : 'var(--paper)'}"><span class="g">${lockSVG(open)}</span><span class="l">${esc(folderName())}</span></button>`;
+}
+function leavePeek() {
+  if (!peek) return;
+  peek = false; songShown = false;
+  if (secret.song && Player.rec === secret.song) { const was = Player.setSource(musicRec); if (was) Player.play(); }
 }
 
 /* ----- settings ----- */
@@ -932,6 +1073,7 @@ function renderDesk() {
   const n = mems.length, s = sorted('asc');
   $('#chipCount').textContent = n ? `${n} memor${n === 1 ? 'y' : 'ies'}` : 'no memories yet';
   $('#chipRange').textContent = n ? (s[0].date.slice(0, 7) === s[n - 1].date.slice(0, 7) ? fmtMonth(s[0].date.slice(0, 7)) : `↳ ${fmtMonth(s[0].date.slice(0, 7))} → ${fmtMonth(s[n - 1].date.slice(0, 7))}`) : '↳ start adding some';
+  renderSecretIcon();
   $('#status').textContent = VIEWER ? '● a gift for you' : `● ${n} memor${n === 1 ? 'y' : 'ies'}`;
   const core = sorted('desc').filter(m => m.core);
   $('#sticky').innerHTML = `<h3>CORE MEMORIES</h3>` + (core.length
@@ -985,7 +1127,7 @@ function openWalk(ids, start = 0, auto = false) {
   W = { ids, i: Math.min(start, ids.length - 1), auto, edit: false, timer: null, raf: null };
   $('#walk').hidden = false; renderWalk();
 }
-function closeWalk() { clearTimeout(W.timer); cancelAnimationFrame(W.raf); $('#walk').hidden = true; Player.duck = false; Player.applyVol(); $('#wMedia').innerHTML = ''; }
+function closeWalk() { clearTimeout(W.timer); cancelAnimationFrame(W.raf); $('#walk').hidden = true; Player.duck = false; Player.applyVol(); $('#wMedia').innerHTML = ''; if (justUnlocked) { justUnlocked = false; openWin('secret'); } }
 function walkGo(d) {
   const ni = W.i + d;
   if (ni < 0) return;
@@ -1010,6 +1152,7 @@ function renderWalk() {
   clearTimeout(W.timer); cancelAnimationFrame(W.raf);
   const m = byId(W.ids[W.i]); if (!m) { closeWalk(); return; }
   const media = $('#wMedia'), u = url(m);
+  markSeen(m.id);
   media.classList.remove('fade'); void media.offsetWidth; media.classList.add('fade');
   media.innerHTML = m.type === 'image' ? `<img src="${u}" alt="${esc(m.title || 'memory')}">` : `<video src="${u}" controls playsinline ${W.auto ? 'autoplay' : ''}></video>`;
   Player.duck = false; Player.applyVol();
@@ -1022,7 +1165,7 @@ function renderWalk() {
   $('#wTitle').textContent = `memory_${pad(W.i + 1)}.${m.type === 'image' ? 'jpg' : 'mp4'}  (${W.i + 1}/${W.ids.length})`;
   const info = $('#wInfo');
   if (W.edit && !VIEWER) {
-    info.innerHTML = `<div class="field"><label for="eDate">date</label><input type="date" id="eDate" value="${m.date}"></div><div class="field"><label for="eTitle">title (optional)</label><input type="text" id="eTitle" maxlength="80" value="${esc(m.title)}"></div><div class="field"><label for="eCap">caption (optional)</label><textarea id="eCap" maxlength="600">${esc(m.caption)}</textarea></div><div class="acts"><button class="btn primary sm" data-act="walk-save">Save</button><button class="btn sm" data-act="walk-edit">Cancel</button></div>`;
+    info.innerHTML = `<div class="field"><label for="eDate">date</label><input type="date" id="eDate" value="${m.date}"></div><div class="field"><label for="eTitle">title (optional)</label><input type="text" id="eTitle" maxlength="80" value="${esc(m.title)}"></div><div class="field"><label for="eCap">caption (optional)</label><textarea id="eCap" maxlength="650">${esc(m.caption)}</textarea></div><div class="acts"><button class="btn primary sm" data-act="walk-save">Save</button><button class="btn sm" data-act="walk-edit">Cancel</button></div>`;
   } else {
     info.innerHTML = `<time>${new Date(m.date + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time>
       ${m.core ? '<span class="badge">★ CORE MEMORY</span>' : ''}
@@ -1031,6 +1174,7 @@ function renderWalk() {
       ${m.title || m.caption ? '' : '<div class="text none">no words — just the moment.</div>'}
       <div class="acts owner-only"><button class="btn sm ${m.core ? 'lime' : ''}" data-act="walk-core">${m.core ? '★ Core' : '☆ Make core'}</button><button class="btn sm" data-act="walk-edit">✎ Edit</button><button class="btn sm danger" data-act="walk-del">Delete</button></div>
       ${orderHTML(m)}
+      ${VIEWER && hasSecret() && unlocked() ? `<div class="acts"><button class="btn sm lime" data-act="secret-open">✦ open ${esc(folderName())}</button></div>` : ''}
       <div class="nav"><div class="dots">${W.ids.length <= 10 ? W.ids.map((_, k) => `<i class="${k === W.i ? 'on' : ''}"></i>`).join('') : ''}</div>
       ${W.auto ? '<div class="autobar"><i id="autoFill"></i></div>' : ''}
       <div class="acts"><button class="btn sm" data-act="walk-prev" ${W.i === 0 ? 'disabled' : ''}>◁ prev</button><button class="btn sm" data-act="walk-auto">${W.auto ? '❚❚ pause' : '▶ auto-walk'}</button><button class="btn sm" data-act="walk-next" ${W.i === W.ids.length - 1 ? 'disabled' : ''}>next ▷</button></div></div>`;
@@ -1087,7 +1231,7 @@ const A = {
   sample: () => addSamples(),
   'toggle-music': () => Player.toggle(),
   'music-upload': () => $('#fileMusic').click(),
-  'music-reset': async () => { musicRec = null; await persist(() => idb.delKey('music')); const was = Player.setSource(null); if (was) Player.play(); const s = $('#sMusic'); if (s) s.textContent = '♪ ' + Player.name; refresh(); toast('Back to the music box loop'); },
+  'music-reset': async () => { musicRec = null; await persist(() => idb.delKey('music')); const was = Player.setSource(null); if (was) Player.play(); const s = $('#sMusic'); if (s) s.textContent = '♪ ' + Player.name; if (WIN.secret) renderSecret(WIN.secret.body); refresh(); toast('Back to the music box loop'); },
   gift: async () => { toast('Packing your memories…'); try { download(await buildGift(), slug() + '.html'); toast('Gift file saved — send it to someone ✦'); } catch (e) { console.error(e); toast('Something went wrong building the file'); } },
   'gift-share': async () => { try { const f = new File([await buildGift()], slug() + '.html', { type: 'text/html' }); if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: meta.title }); else toast('Sharing files is not supported here — use Download'); } catch (e) { if (e.name !== 'AbortError') toast('Could not share — use Download instead'); } },
   site: async () => { toast('Building your website…'); try { download(await buildSite(), slug() + '-website.zip'); toast('Website saved — unzip it before publishing ✦'); } catch (e) { console.error(e); toast('Could not build the website file'); } },
@@ -1096,6 +1240,7 @@ const A = {
   'reset-all': async () => {
     if (!confirm('Erase ALL memories from this browser? This cannot be undone.')) return;
     const gone = mems.map(m => m.id); mems = []; urls.clear(); musicRec = null; await persist(async () => { for (const id of gone) await idb.delKey('thumb:' + id); await idb.clear(); await idb.delKey('music'); });
+    await replaceSecret(noSecret()); await persist(() => idb.delKey('secret')); closeWin('secret');
     Player.setSource(null); refresh(); toast('All cleared');
   },
   'day-earlier': async arg => { await moveInDay(arg, -1); refresh(); },
@@ -1103,6 +1248,21 @@ const A = {
   'walk-earlier': () => walkMove(-1),
   'walk-later': () => walkMove(1),
   'walk-close': () => closeWalk(),
+  'secret-open': () => { justUnlocked = false; closeWalk(); openWin('secret'); },
+  'secret-pick': () => $('#fileSecret').click(),
+  'secret-song': () => $('#fileSecretSong').click(),
+  'song-prev': () => skipSong(-1),
+  'song-next': () => skipSong(1),
+  'song-swap': async () => {
+    const first = musicRec, later = secret.song;
+    musicRec = { blob: later.blob, name: later.name }; await persist(() => idb.set('music', musicRec));
+    await replaceSecret({ ...secret, song: { blob: first.blob, name: first.name } });
+    const was = Player.setSource(musicRec); if (was) Player.play();
+    renderSecret(WIN.secret.body);
+  },
+  'secret-song-remove': async () => { await replaceSecret({ ...secret, song: null }); renderSecret(WIN.secret.body); },
+  'secret-remove': async arg => { await replaceSecret({ ...secret, items: secret.items.filter((x, i) => i !== +arg) }); renderSecret(WIN.secret.body); },
+  'secret-peek': () => { if (peek) leavePeek(); else peek = true; renderSecret(WIN.secret.body); WIN.secret.body.scrollTop = 0; },
   'walk-prev': () => walkGo(-1),
   'walk-next': () => walkGo(1),
   'walk-auto': () => { W.auto = !W.auto; renderWalk(); },
@@ -1144,6 +1304,8 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset && t.dataset.pi !== undefined) { const p = pending[+t.dataset.pi]; if (p) p[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; }
+  if (t.id === 'xName') { secret.name = t.value.replace(/\/+\s*$/, '').trim(); saveSecret(); renderSecretIcon(); $('.tb-title', WIN.secret.el).textContent = folderName(); }
+  if (t.id === 'xTitle' || t.id === 'xLetter') { secret[t.id === 'xTitle' ? 'title' : 'letter'] = t.value; saveSecret(); const b = $('[data-act="secret-peek"]', WIN.secret.body); if (b) b.disabled = !hasSecret(); }
   if (t.id === 'sTitle') { meta.title = t.value.trim() || OCC[meta.occasion].title; saveMeta(); applyMeta(); }
   if (t.id === 'sTag') { meta.tagline = t.value.trim() || OCC[meta.occasion].tag; saveMeta(); applyMeta(); }
   if (t.id === 'vol') { Player.vol = +t.value; Player.applyVol(); }
@@ -1164,7 +1326,19 @@ $('#fileMusic').addEventListener('change', async e => {
   musicRec = { blob: f, name: f.name.replace(/\.[^.]+$/, '') };
   await persist(() => idb.set('music', musicRec));
   Player.setSource(musicRec); await Player.play(); refresh();
-  const s = $('#sMusic'); if (s) s.textContent = '♪ ' + Player.name; toast('Music updated ♪');
+  const s = $('#sMusic'); if (s) s.textContent = '♪ ' + Player.name; if (WIN.secret) renderSecret(WIN.secret.body); toast('Music updated ♪');
+});
+$('#fileSecret').addEventListener('change', async e => {
+  const files = [...e.target.files].filter(f => /^(image|video)\//.test(f.type)); e.target.value = ''; if (!files.length) return;
+  const added = [];
+  for (const f of files) added.push({ id: uid(), type: f.type.startsWith('video') ? 'video' : 'image', blob: f.type.startsWith('video') ? f : await shrink(f) });
+  await replaceSecret({ ...secret, items: [...secret.items, ...added] });
+  if (WIN.secret) renderSecret(WIN.secret.body);
+});
+$('#fileSecretSong').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  await replaceSecret({ ...secret, song: { blob: f, name: f.name.replace(/\.[^.]+$/, '') } });
+  if (WIN.secret) renderSecret(WIN.secret.body);
 });
 $('#fileImport').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -1179,12 +1353,13 @@ $('#fileImport').addEventListener('change', async e => {
       if (/^\s*</.test(text)) { const m = text.match(/<script id="memory-data" type="application\/json">([\s\S]*?)<\/script>/); if (!m) throw new Error('no data'); text = m[1]; }
       data = await hydrate(JSON.parse(text));
     }
-    if (!confirm(`Import ${data.mems.length} memories? Existing ones are kept.${data.meta.title ? `\nThe title becomes “${data.meta.title}”.` : ''}`)) return;
+    if (!confirm(`Import ${data.mems.length} memories? Existing ones are kept.${data.meta.title ? `\nThe title becomes “${data.meta.title}”.` : ''}${data.secret && hasSecret() ? '\nThe locked folder is replaced by the one in this file.' : ''}`)) return;
     const have = new Set(mems.map(m => m.id));
     let failed = 0;
     for (const m of data.mems) if (!have.has(m.id)) { mems.push(m); if (canSave) try { await idb.put(m); } catch (e) { console.warn(e); failed++; } }
     meta = data.meta; saveMeta(); applyMeta();
     if (data.music) { musicRec = data.music; await persist(() => idb.set('music', musicRec)); Player.setSource(musicRec); }
+    if (data.secret) { closeWin('secret'); await replaceSecret(data.secret); }
     refresh(); toast(failed ? `${failed} could not be saved — this device may be out of space` : 'Imported ✦');
   } catch (err) { console.warn(err); toast({ 're-zipped': 'Use the original backup .zip, not a re-zipped copy', 'backup is incomplete': 'This backup is incomplete — download it again' }[err.message] || 'That file doesn’t look like a memory lane backup'); }
 });
@@ -1225,7 +1400,7 @@ function tickClock() { const d = new Date(); $('#clock').textContent = d.toLocal
   try {
     if (VIEWER) {
       const data = await hydrate(JSON.parse(embeddedEl.textContent));
-      meta = data.meta; mems = data.mems; musicRec = data.music;
+      meta = data.meta; mems = data.mems; musicRec = data.music; secret = data.secret || noSecret(); loadSeen();
     } else {
       try { Object.assign(meta, JSON.parse(localStorage.getItem('memorylane.meta') || '{}')); } catch {}
       try {
@@ -1233,6 +1408,7 @@ function tickClock() { const d = new Date(); $('#clock').textContent = d.toLocal
         mems = ((await idb.all()) || []).map(upgrade);
         musicRec = (await idb.get('music')) || null;
         for (const m of mems) if (!m.thumb) m.thumb = await idb.get('thumb:' + m.id);
+        await loadSecret();
       } catch (e) { canSave = false; console.warn('storage unavailable', e); }
     }
   } catch (e) { console.error(e); toast('Could not load the memories'); }

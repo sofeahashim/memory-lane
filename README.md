@@ -10,6 +10,7 @@ A little memory diary for walking down memory lane. Use it as a personal diary, 
 - **Calendar:** see which days hold memories, and choose which comes first when a day has more than one
 - **Core memories:** pin the ones that matter most
 - **Walk:** play your memories in date order, like a slideshow
+- **Locked folder:** an optional surprise (letter, pictures, a new song) kept in a locked folder that you can name yourself
 - **Music:** a built-in music box loop, or upload your own song
 - **Rename:** click the title or the line under it
 - **Export as Website:** download a `.zip` (page plus media files) to publish as a view-only link
