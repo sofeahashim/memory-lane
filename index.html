@@ -278,6 +278,7 @@ textarea{resize:vertical;min-height:4.2rem}
 .wmedia img,.wmedia video{max-width:100%;max-height:100%;object-fit:contain;display:block}
 .wmedia.fade img,.wmedia.fade video{animation:wf .5s}
 .wmedia .cropbtn{position:absolute;right:.7rem;bottom:.7rem}
+.wmedia .cropbtn.top{bottom:auto;top:.7rem}
 @keyframes wf{from{opacity:0;scale:.97}}
 .winfo{border-left:2px solid var(--ink);padding:1rem;display:flex;flex-direction:column;gap:.9rem;overflow:auto}
 .winfo time{font:600 .86rem var(--mono)}
@@ -1004,7 +1005,7 @@ function renderAdd(b) {
 }
 function renderPending() {
   const list = $('#pendList'); if (!list) return;
-  list.innerHTML = pending.map((p, i) => `<div class="pend"><div class="media">${p.type === 'image' ? `<img class="th" src="${p.thumb}" alt="">` : `<video class="th" src="${p.thumb}#t=0.1" muted preload="metadata"></video>`}${p.type === 'image' && p.file.type !== 'image/gif' ? `<button class="btn sm" data-act="pend-crop" data-arg="${i}">Crop</button>` : ''}</div>
+  list.innerHTML = pending.map((p, i) => `<div class="pend"><div class="media">${p.type === 'image' ? `<img class="th" src="${p.thumb}" alt="">` : `<video class="th" src="${p.thumb}#t=0.1" muted preload="metadata"></video>`}${p.type === 'image' && p.file.type !== 'image/gif' ? `<button class="btn sm" data-act="pend-crop" data-arg="${i}">Crop</button>` : ''}${p.type === 'video' && canRotate(p.file) ? `<button class="btn sm" data-act="pend-rotate" data-arg="${i}">↻ Rotate</button>` : ''}</div>
     <div class="f"><input type="text" data-pi="${i}" data-f="title" placeholder="title (optional)" aria-label="Title" value="${esc(p.title)}" maxlength="80">
     <textarea data-pi="${i}" data-f="caption" placeholder="caption or little note (optional)" aria-label="Caption" maxlength="1000">${esc(p.caption)}</textarea>
     <div class="row"><input type="date" data-pi="${i}" data-f="date" value="${p.date}" style="width:auto"><label class="ck"><input type="checkbox" data-pi="${i}" data-f="core" ${p.core ? 'checked' : ''}> ★ core memory</label></div></div>
@@ -1121,6 +1122,75 @@ $('#cropper .stage').addEventListener('pointermove', e => {
   placeBox();
 });
 ['pointerup', 'pointercancel'].forEach(t => $('#cropper .stage').addEventListener(t, () => { cropDrag = null; }));
+
+/* ----- rotate a video: MP4 and MOV files say which way up they play, so only that tag changes ----- */
+const canRotate = blob => !!blob && /mp4|quicktime|m4v/.test(blob.type);
+async function rotateVideo(blob) {
+  // walk the top-level boxes without loading the whole video
+  for (let at = 0; at + 8 <= blob.size;) {
+    const head = new DataView(await blob.slice(at, at + 16).arrayBuffer());
+    let len = head.getUint32(0);
+    if (len === 1) len = head.getUint32(8) * 4294967296 + head.getUint32(12);
+    else if (len === 0) len = blob.size - at;
+    if (len < 8) break;
+    if (head.getUint32(4) === 0x6d6f6f76) { // moov
+      const moov = new Uint8Array(await blob.slice(at, at + len).arrayBuffer());
+      if (!turnTracks(new DataView(moov.buffer), 8, moov.length)) break;
+      return new Blob([blob.slice(0, at), moov, blob.slice(at + len)], { type: blob.type });
+    }
+    at += len;
+  }
+  return null;
+}
+function turnTracks(d, from, to) {
+  let turnedAny = false;
+  for (let at = from; at + 8 <= to;) {
+    const len = d.getUint32(at), kind = d.getUint32(at + 4);
+    if (len < 8 || at + len > to) break;
+    if (kind === 0x7472616b) turnedAny = turnTracks(d, at + 8, at + len) || turnedAny; // trak
+    if (kind === 0x746b6864) { // tkhd
+      const m = at + (d.getUint8(at + 8) === 1 ? 60 : 48); // the 3x3 matrix, then width and height
+      const w = d.getUint32(m + 36), h = d.getUint32(m + 40);
+      if (w && h) { // sound tracks have no size
+        const [a, b, c, e] = [0, 4, 12, 16].map(o => d.getInt32(m + o));
+        const n = [-b, a, -e, c]; // a quarter turn clockwise on top of what is there
+        [0, 4, 12, 16].forEach((o, i) => d.setInt32(m + o, n[i]));
+        d.setInt32(m + 24, (n[0] < 0 ? w : 0) + (n[2] < 0 ? h : 0));
+        d.setInt32(m + 28, (n[1] < 0 ? w : 0) + (n[3] < 0 ? h : 0));
+        turnedAny = true;
+      }
+    }
+    at += len;
+  }
+  return turnedAny;
+}
+let rotating = false;
+async function rotatePending(i) {
+  const p = pending[i]; if (!p || rotating) return;
+  rotating = true;
+  try {
+    const out = await rotateVideo(p.file);
+    if (!out) toast('This video cannot be rotated');
+    else { p.file = out; URL.revokeObjectURL(p.thumb); p.thumb = URL.createObjectURL(out); renderPending(); }
+  } finally { rotating = false; }
+}
+async function rotateSaved(m) {
+  if (!m || rotating) return;
+  rotating = true;
+  try {
+    const out = await rotateVideo(m.blob);
+    if (!out) { toast('This video cannot be rotated'); return; }
+    m.blob = out; URL.revokeObjectURL(urls.get(m.id)); urls.delete(m.id);
+    try { m.thumb = await makeThumb(m); m.noThumb = false; } catch { m.thumb = undefined; }
+    await persist(async () => {
+      await idb.put(m);
+      if (m.thumb) await idb.set('thumb:' + m.id, m.thumb); else await idb.delKey('thumb:' + m.id);
+    });
+    // only swap the video, so words still being typed in Edit are not thrown away
+    const v = !$('#walk').hidden && W.ids[W.i] === m.id && $('#wMedia video'); if (v) v.src = url(m);
+    refresh();
+  } finally { rotating = false; }
+}
 
 async function shrink(file) {
   if (file.type === 'image/gif' || file.type === 'image/svg+xml') return file;
@@ -1335,6 +1405,8 @@ function renderWalk() {
   media.classList.remove('fade'); void media.offsetWidth; media.classList.add('fade');
   media.innerHTML = m.type === 'image' ? `<img src="${u}" alt="${esc(m.title || 'memory')}">` : `<video src="${u}" controls playsinline ${W.auto ? 'autoplay' : ''}></video>`;
   if (W.edit && !VIEWER && canCrop(m)) media.insertAdjacentHTML('beforeend', '<button class="btn sm cropbtn" data-act="walk-crop">Crop</button>');
+  // top corner: the video's own play bar sits along the bottom
+  if (W.edit && !VIEWER && m.type === 'video' && canRotate(m.blob)) media.insertAdjacentHTML('beforeend', '<button class="btn sm cropbtn top" data-act="walk-rotate">↻ Rotate</button>');
   Player.duck = false; Player.applyVol();
   const v = $('video', media);
   if (v) {
@@ -1409,6 +1481,8 @@ const A = {
   'save-pending': () => savePending(),
   'pend-crop': arg => openCrop(pending[+arg]),
   'walk-crop': () => cropSaved(byId(W.ids[W.i])),
+  'walk-rotate': () => rotateSaved(byId(W.ids[W.i])),
+  'pend-rotate': arg => rotatePending(+arg),
   'crop-turn': () => { crop.turn = (crop.turn + 1) % 4; setShape(crop.shape); },
   'crop-shape': arg => setShape(arg),
   'crop-reset': () => { crop.turn = 0; crop.shape = 'free'; crop.box = full(); drawCrop(); },
