@@ -978,7 +978,7 @@ function renderPending() {
   const list = $('#pendList'); if (!list) return;
   list.innerHTML = pending.map((p, i) => `<div class="pend">${p.type === 'image' ? `<img class="th" src="${p.thumb}" alt="">` : `<video class="th" src="${p.thumb}#t=0.1" muted preload="metadata"></video>`}
     <div class="f"><input type="text" data-pi="${i}" data-f="title" placeholder="title (optional)" aria-label="Title" value="${esc(p.title)}" maxlength="80">
-    <textarea data-pi="${i}" data-f="caption" placeholder="caption or little note (optional)" aria-label="Caption" maxlength="800">${esc(p.caption)}</textarea>
+    <textarea data-pi="${i}" data-f="caption" placeholder="caption or little note (optional)" aria-label="Caption" maxlength="1000">${esc(p.caption)}</textarea>
     <div class="row"><input type="date" data-pi="${i}" data-f="date" value="${p.date}" style="width:auto"><label class="ck"><input type="checkbox" data-pi="${i}" data-f="core" ${p.core ? 'checked' : ''}> ★ core memory</label></div></div>
     <button class="btn sm" data-act="pend-remove" data-arg="${i}" aria-label="Remove">✕</button></div>`).join('');
   $('#pendBtns').innerHTML = pending.length ? `<button class="btn primary" data-act="save-pending">Save ${pending.length} memor${pending.length === 1 ? 'y' : 'ies'}</button><button class="btn" data-act="clear-pending">Clear</button>` : '';
@@ -1212,7 +1212,7 @@ function renderWalk() {
   $('#wTitle').textContent = `memory_${pad(W.i + 1)}.${m.type === 'image' ? 'jpg' : 'mp4'}  (${W.i + 1}/${W.ids.length})`;
   const info = $('#wInfo');
   if (W.edit && !VIEWER) {
-    info.innerHTML = `<div class="field"><label for="eDate">date</label><input type="date" id="eDate" value="${m.date}"></div><div class="field"><label for="eTitle">title (optional)</label><input type="text" id="eTitle" maxlength="80" value="${esc(m.title)}"></div><div class="field"><label for="eCap">caption (optional)</label><textarea id="eCap" maxlength="800">${esc(m.caption)}</textarea></div><div class="acts"><button class="btn primary sm" data-act="walk-save">Save</button><button class="btn sm" data-act="walk-edit">Cancel</button></div>`;
+    info.innerHTML = `<div class="field"><label for="eDate">date</label><input type="date" id="eDate" value="${m.date}"></div><div class="field"><label for="eTitle">title (optional)</label><input type="text" id="eTitle" maxlength="80" value="${esc(m.title)}"></div><div class="field"><label for="eCap">caption (optional)</label><textarea id="eCap" maxlength="1000">${esc(m.caption)}</textarea></div><div class="acts"><button class="btn primary sm" data-act="walk-save">Save</button><button class="btn sm" data-act="walk-edit">Cancel</button></div>`;
   } else {
     info.innerHTML = `<time>${new Date(m.date + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time>
       ${m.core ? '<span class="badge">★ CORE MEMORY</span>' : ''}
