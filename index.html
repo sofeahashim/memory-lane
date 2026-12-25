@@ -476,8 +476,9 @@ async function loadSecret() {
 }
 /* one locked folder at a time: storing a new one drops whatever the old one held */
 async function replaceSecret(next) {
-  const old = secret.items.map(x => x.id), stale = secret.song && secret.song !== next.song && Player.rec === secret.song;
+  const old = secret.items.map(x => x.id), was2 = secret.song || HAPPY;
   secret = next;
+  const stale = Player.rec && Player.rec === was2 && (unlockedSong() !== was2 || !hasSecret());
   if (stale) { const was = Player.setSource(musicRec); if (was) Player.play(); }
   await persist(async () => {
     for (const id of old) await idb.delKey('secret:' + id);
@@ -613,9 +614,25 @@ const MEL = [[79,76],[76,72],[77,81],[74,71],[79,84],[83,79],[81,77],[79,74]];
 const ARP = [0,1,2,1,2,1,2,1];
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 
+/* the second music box, for the unlocked folder: quicker, with a bouncing bass and a light beat */
+const HAPPY = { synth: true, name: 'happy box loop — original' };
+const H_EIGHTH = 0.225;
+const H_CHORD = { C: [60,64,67], G: [55,59,62], Am: [57,60,64], F: [53,57,60], Em: [52,55,59] };
+const H_BARS = 'C G Am F C G F G F G Em Am F G C C'.split(' ');
+const H_MEL = [   // one row per bar, eight eighth-notes each; 0 is a rest
+  [76,79,84,0,83,79,76,79], [74,79,83,0,81,79,74,0], [76,81,84,0,83,81,76,81], [77,81,84,81,79,0,77,0],
+  [76,79,84,0,88,86,84,79], [83,0,86,83,79,0,74,79], [81,0,84,81,77,81,84,0], [83,81,79,0,74,76,79,0],
+  [81,81,0,84,81,0,77,0], [83,83,0,86,83,0,79,0], [79,79,0,83,79,0,76,0], [81,0,84,0,88,84,81,0],
+  [77,81,84,0,89,88,84,81], [79,83,86,0,91,86,83,79], [84,0,79,76,84,0,79,0], [84,88,91,0,84,0,0,0],
+];
+const H_STEPS = H_BARS.length * 8;
+
 const Player = {
   vol: 0.6, duck: false, kind: 'synth', audio: null, playing: false, name: 'music box loop — original',
   ctx: null, master: null, timer: null, nextT: 0, step: 0, t0: 0, started: false,
+  happy: false,
+  steps() { return this.happy ? H_STEPS : STEPS; },
+  eighth() { return this.happy ? H_EIGHTH : EIGHTH; },
   eff() { return this.vol * (this.duck ? 0.12 : 1); },
   applyVol() {
     if (this.audio) this.audio.volume = this.eff();
@@ -626,7 +643,7 @@ const Player = {
     this.ctx = new C(); this.master = this.ctx.createGain();
     const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000;
     const dl = this.ctx.createDelay(1); dl.delayTime.value = 0.33;
-    const fb = this.ctx.createGain(); fb.gain.value = 0.36; const wet = this.ctx.createGain(); wet.gain.value = 0.38;
+    const fb = this.ctx.createGain(); fb.gain.value = 0.36; const wet = this.ctx.createGain(); wet.gain.value = this.happy ? 0.14 : 0.38;
     this.master.connect(lp); lp.connect(this.ctx.destination); lp.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(this.ctx.destination);
     return true;
   },
@@ -638,8 +655,36 @@ const Player = {
       o.connect(e); e.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
     });
   },
+  kick(t) {
+    const o = this.ctx.createOscillator(), e = this.ctx.createGain();
+    o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.11);
+    e.gain.setValueAtTime(0.5, t); e.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(e); e.connect(this.master); o.start(t); o.stop(t + 0.18);
+  },
+  noise(t, g, dur, freq) {
+    if (!this.hiss) {
+      this.hiss = this.ctx.createBuffer(1, this.ctx.sampleRate / 4, this.ctx.sampleRate);
+      const d = this.hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), e = this.ctx.createGain();
+    src.buffer = this.hiss; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.9;
+    e.gain.setValueAtTime(g, t); e.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(e); e.connect(this.master); src.start(t); src.stop(t + dur + 0.02);
+  },
+  happyStep(step, at) {
+    const bar = Math.floor(step / 8), s = step % 8, ch = H_CHORD[H_BARS[bar]];
+    const t = at + (s % 2 ? 0.022 : 0);   // a little swing
+    const note = H_MEL[bar][s];
+    if (note) this.tone(hz(note), t, 0.3, 0.7);
+    if (s % 2 === 0) this.tone(hz((s % 4 ? ch[2] : ch[0]) - 12), t, 0.3, 0.45);   // bass hops root / fifth
+    else ch.forEach(n => this.tone(hz(n), t, 0.09, 0.28));                          // off-beat chords
+    if (s % 4 === 0) this.kick(t);
+    if (s % 4 === 2) this.noise(t, 0.3, 0.12, 1800);   // clap
+    this.noise(t, s % 2 ? 0.12 : 0.05, 0.04, 2800);    // shaker
+  },
   sched() {
     while (this.nextT < this.ctx.currentTime + 0.35) {
+      if (this.happy) { this.happyStep(this.step, this.nextT); this.nextT += H_EIGHTH; this.step = (this.step + 1) % H_STEPS; continue; }
       const bar = Math.floor(this.step / 8) % 8, s = this.step % 8, ch = CH[bar];
       this.tone(hz(ch[ARP[s]] + 12), this.nextT, 0.28, 1.6);
       if (s === 0) this.tone(hz(ch[0] - 12), this.nextT, 0.32, 2.2);
@@ -669,17 +714,18 @@ const Player = {
     this.rec = rec || null;
     this.pause();
     if (this.audio) { this.audio.src = ''; this.audio = null; }
-    if (this.ctx) { this.ctx.close(); this.ctx = null; this.master = null; }
+    if (this.ctx) { this.ctx.close(); this.ctx = null; this.master = null; this.hiss = null; }
     this.started = false;
-    if (rec) {
+    this.happy = rec === HAPPY;
+    if (rec && !rec.synth) {
       this.kind = 'file'; this.name = rec.name;
       this.audio = new Audio(rec.src || URL.createObjectURL(rec.blob)); this.audio.loop = true; this.audio.preload = 'auto';
-    } else { this.kind = 'synth'; this.name = 'music box loop — original'; }
+    } else { this.kind = 'synth'; this.name = this.happy ? HAPPY.name : 'music box loop — original'; }
     this.ui();
     return was;
   },
-  pos() { if (this.kind === 'file') return this.audio ? this.audio.currentTime : 0; return this.ctx && this.started ? Math.max(0, (this.ctx.currentTime - this.t0)) % LOOP : 0; },
-  dur() { return this.kind === 'file' ? (this.audio && isFinite(this.audio.duration) ? this.audio.duration : 0) : LOOP; },
+  pos() { if (this.kind === 'file') return this.audio ? this.audio.currentTime : 0; return this.ctx && this.started ? Math.max(0, (this.ctx.currentTime - this.t0)) % (this.steps() * this.eighth()) : 0; },
+  dur() { return this.kind === 'file' ? (this.audio && isFinite(this.audio.duration) ? this.audio.duration : 0) : this.steps() * this.eighth(); },
   ui() {
     const fmt = s => `${pad(Math.floor(s / 60))}:${pad(Math.floor(s % 60))}`;
     const two = songs().length > 1;
@@ -1004,21 +1050,22 @@ function markSeen(id) {
   if (WIN.secret) renderSecret(WIN.secret.body);
 }
 /* the first song always plays; the unlocked one joins it once the folder is open */
-const songs = () => (secret.song && unlocked() ? [musicRec, secret.song] : [musicRec]);
+const unlockedSong = () => secret.song || HAPPY;
+const songs = () => (hasSecret() && unlocked() ? [musicRec, unlockedSong()] : [musicRec]);
 function skipSong(step) {
   const l = songs(), i = l.indexOf(Player.rec || null);
   Player.setSource(l[(i + step + l.length) % l.length]); Player.play();
 }
 let songShown = false;   // switch to the new song once, then leave the choice to the listener
 function secretSong() {
-  if (!secret.song || songShown) return;
+  if (!hasSecret() || songShown) return;
   songShown = true;
-  Player.setSource(secret.song); Player.play();
+  Player.setSource(unlockedSong()); Player.play();
 }
 function letterHTML() {
   return `${secret.title ? `<h3 style="margin:0 0 .8rem;font-size:1.6rem">${esc(secret.title)}</h3>` : ''}${secret.letter ? `<p class="letter">${esc(secret.letter)}</p>` : ''}
     <div class="shots">${secret.items.map(x => x.type === 'video' ? `<video src="${url(x)}" controls playsinline preload="metadata"></video>` : `<img src="${url(x)}" alt="">`).join('')}</div>
-    ${secret.song ? `<p class="mono muted" style="font-size:.86rem">♪ a new song: ${esc(secret.song.name)}</p>` : ''}`;
+    <p class="mono muted" style="font-size:.86rem">♪ a new song: ${esc(unlockedSong().name)}</p>`;
 }
 function renderSecret(b) {
   if (VIEWER && !unlocked()) {
@@ -1040,7 +1087,7 @@ function renderSecret(b) {
     <div class="sect"><h3>Songs</h3><p>Once unlocked, they can switch between the two.</p>
     <div class="lbl">before unlocking</div><span class="kv">♪ ${esc(musicRec ? musicRec.name : 'music box loop')}</span>
     <div class="btns" style="margin-bottom:1rem"><button class="btn sm" data-act="music-upload">Choose first song</button></div>
-    <div class="lbl">after unlocking</div><span class="kv">♪ ${secret.song ? esc(secret.song.name) : 'none — the music stays the same'}</span>
+    <div class="lbl">after unlocking</div><span class="kv">♪ ${esc(unlockedSong().name)}</span>
     <div class="btns"><button class="btn sm" data-act="secret-song">Choose unlocked song</button>${secret.song ? '<button class="btn sm" data-act="secret-song-remove">Remove</button>' : ''}${secret.song && musicRec ? '<button class="btn sm" data-act="song-swap">⇅ Swap the two</button>' : ''}</div></div>
     <div class="sect"><div class="btns"><button class="btn primary" data-act="secret-peek" ${hasSecret() ? '' : 'disabled'}>See what they’ll get</button></div></div>`;
 }
@@ -1053,7 +1100,7 @@ function renderSecretIcon() {
 function leavePeek() {
   if (!peek) return;
   peek = false; songShown = false;
-  if (secret.song && Player.rec === secret.song) { const was = Player.setSource(musicRec); if (was) Player.play(); }
+  if (Player.rec && Player.rec === unlockedSong()) { const was = Player.setSource(musicRec); if (was) Player.play(); }
 }
 
 /* ----- settings ----- */
